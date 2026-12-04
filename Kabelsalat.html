@@ -216,9 +216,44 @@ function makeTask(nx,ny,start,answer,time){
  out.splice(grid.routes[start].end,0,answer);
  return {...grid,start,out,answer,reverse:!!rand(2),time,reveal:2050};
 }
+// Die ersten beiden Runden bleiben hell. Danach wechseln die betroffenen
+// Runden pro Partie, bis im Finale jede Runde Wackelkontakte hat.
+function outageStages(level){
+ if(!level)return Array(rounds).fill(0);
+ const hard=level===2;
+ return [0,0,...shuffle([1,hard?1:0,0]),...shuffle([2,2,hard?2:0,0]),3,3,3];
+}
+function outages(stage,hard){
+ if(!stage)return [];
+ const count=stage+(hard&&stage>1?1:0);
+ let at=4400-stage*750+rand(1101)-(hard?300:0);
+ return range(count).map(()=>{
+  const from=at,to=from+850+rand(301);
+  at=to+4700-stage*550+rand(1501)-(hard?600:0);
+  return {from,to};
+ });
+}
 function deck(level){
  const inputs=bag(four),answers=bag(four);
- return range(rounds).map(i=>makeTask([8,10,14][level]+(i>=6?2:0),[4,6,8][level],inputs(),answers(),[16000,22000,30000][level]));
+ return outageStages(level).map((stage,i)=>{
+  const t=makeTask([8,10,14][level]+(i>=6?2:0),[4,6,8][level],inputs(),answers(),[16000,22000,30000][level]);
+  t.outages=outages(stage,level===2);
+  return t;
+ });
+}
+function cableLight(events,ms){
+ for(const {from,to} of events){
+  if(ms<from)break;
+  if(ms<to)return 1-.92*Math.min(1,(ms-from)/140,(to-ms)/180);
+ }
+ return 1;
+}
+function updateLight(ms){
+ const events=task().outages;
+ if(!events.length)return;
+ const cables=ui.querySelector('.cables');
+ const opacity=String(+cableLight(events,lightOffset+ms).toFixed(3));
+ if(cables.style.opacity!==opacity)cables.style.opacity=opacity;
 }
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const pt=p=>p.map(v=>v.toFixed(2)).join(' ');
@@ -281,6 +316,7 @@ function wires(t,w,h,reveal){
  }
  for(const l of leads)body+=tube(l,l.d);
  for(const l of leads)for(const b of l.bridges)body+=tube(l,b.d,b);
+ body='<g class="cables">'+body+'</g>';
  const ring=(radius,fill,stroke,sw,cl='')=>'<circle r="'+radius+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" class="'+cl+'"/>';
  const jack=(input,j,content)=>'<g transform="translate('+pt(socket(input,j))+') scale('+r/50+')">'+content+'</g>';
  for(const j of four){
@@ -302,9 +338,9 @@ function rules(){
  const demo=makeTask(6,4,1,2,0);
  return '<p>Folge dem Kabel vom Blitz zum farbigen Anschluss.<br>Wer zuerst buzzert, hat 1,9 Sekunden für die Farbe.</p><div style="width:800px;height:300px">'+wires(demo,800,300,true)+'</div>';
 }
-let buzzer=null,remaining=0;
+let buzzer=null,remaining=0,lightOffset=0;
 const scoreHelp='Richtig gibt 1 Punkt. Falsch oder zu spät kostet 1 Punkt.<br>Dann dürfen die anderen für dasselbe Kabel buzzern.';
-function resetRound(){buzzer=null;remaining=0}
+function resetRound(){buzzer=null;remaining=0;lightOffset=0}
 function controls(p){
  if(phase==='reveal'||(phase==='choose'&&p===buzzer))return keys(p);
  const blocked=p.delta<0||phase!=='ask';
@@ -317,6 +353,8 @@ function report(p,f,el){
  if(phase==='reveal')markKeys(p,el);
 }
 function switchInputs(next,ms){
+ // Beim Buzzern und nach Fehlversuchen startet nur die Antwortuhr neu.
+ lightOffset+=elapsed();
  phase=next;duration=ms;started=performance.now();
  for(const p of players){
   const el=$('[data-seat="'+p.id+'"]');
@@ -469,6 +507,7 @@ const elapsed=()=>Math.max(0,(pausedAt??performance.now())-started);
 function updateClock(){
  if(phase==='menu'||phase==='end')return;
  const ms=elapsed(),pct=(phase==='ask'||phase==='choose')?Math.max(0,1-ms/duration):phase==='count'?1:0;
+ if(game==='wire'&&(phase==='ask'||phase==='choose'))updateLight(ms);
  for(const bar of ui.querySelectorAll('.bar i'))bar.style.transform='scaleX('+pct+')';
  if(phase==='count'){
   const n=String(Math.max(1,Math.ceil((duration-ms)/700)));

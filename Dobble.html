@@ -47,7 +47,8 @@ svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-l
 .sizes button{height:100%;flex:1;border-radius:30px}
 .sizes button[aria-pressed=true]{background:var(--gold);color:var(--deep)}
 .difficulty button:last-child[aria-pressed=true]{background:#ff879f}
-.turning-face{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.art canvas{display:block;width:100%;height:100%;object-fit:contain}
+.art canvas.light{filter:drop-shadow(0 0 1px #27192eb3)}
 .art{display:block;background:var(--pic) center/contain no-repeat;pointer-events:none}
 .title{font-family:"Arial Black",Arial,sans-serif;font-weight:1000;font-style:italic;letter-spacing:-.073em;line-height:1;color:var(--gold);-webkit-text-stroke:.066em #35105e;paint-order:stroke fill;text-shadow:0 .054em 0 #35105e,0 .08em 0 #35105e;filter:drop-shadow(0 3px 0 #fff6ce) drop-shadow(0 -2px 0 #fff6ce) drop-shadow(3px 0 0 #fff6ce) drop-shadow(-3px 0 0 #fff6ce) drop-shadow(0 8px 0 #260b4e);pointer-events:none}
 .spark{background:var(--gold);clip-path:polygon(50% 0,61% 33%,100% 50%,63% 62%,50% 100%,37% 64%,0 50%,37% 35%)}
@@ -90,6 +91,7 @@ button.spot:focus-visible{outline-color:#6427a4}
 .next-card{z-index:2}
 .answer .card{box-shadow:0 4px 0 #cfbedf,0 9px 16px #210b4590}
 .answer .card.miss{box-shadow:0 0 0 10px #ff3155}
+.answer.hard .card.miss{filter:none}
 .answer .card.won{box-shadow:0 0 0 10px #59f78c,0 0 42px #59f78c99}
 .play>.veil,#ui>.veil{z-index:5}
 #ui>.tool{z-index:3}
@@ -169,7 +171,7 @@ function deal(mode,seats,classicSize=defaultClassicSize){
     if(![defaultClassicSize,cards.length].includes(classicSize))throw Error('Ungültige Kartenzahl');
     g.draw.length=classicSize;
     g.table=[g.draw.pop(),g.draw.pop()];
-    g.buzz={seat:null,angle:0,slots:null,blocked:[],discard:[]};
+    g.buzz={seat:null,slots:null,blocked:[],discard:[]};
   }else if(mode==='potato')potatoRound(g);
   else if(mode==='triple')refill(g);
   else if(mode==='well'){
@@ -212,8 +214,6 @@ function buzz(g,seat,hard=false){
   const p=g.players.find(p=>p.seat===seat);
   if(!p||!canBuzz(g,p))return false;
   g.buzz.seat=seat;
-  // Pro angenommenem Buzz einmal auslosen. Kleine, kaum sichtbare Drehungen auslassen.
-  g.buzz.angle=hard?(Math.random()<.5?-1:1)*(45+Math.floor(Math.random()*136)):0;
   g.buzz.slots=hard?shuffleSlots():null;
   return true;
 }
@@ -226,7 +226,7 @@ function classicVerdict(g,symbol){
 }
 function settleClassic(g,symbol){
   const v=classicVerdict(g,symbol);
-  g.buzz.seat=null;g.buzz.angle=0;g.buzz.slots=null;
+  g.buzz.seat=null;g.buzz.slots=null;
   if(v.retry){g.buzz.blocked.push(v.seat);return}
   g.buzz.blocked=[];
   if(g.duel){
@@ -292,8 +292,7 @@ const pictures={"images":{"bulb":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
 // Klassisch. Die Zeitschranke und die sichtbare Uhr verwenden dieselbe Uhr.
 // Flug, Aufdecken und Rückmeldung zählen nicht zur Antwortzeit.
 const classicMS={reveal:460,flight:280,answer:1500,back:240,verdict:480};
-const degreesPerSecond=90;
-let previousSeat=null,dialFrame=0;
+let previousSeat=null,dialFrame=0,comparisonArt=null;
 function classicStep(next){
   phase=next;
   if(next==='live'||next==='answer')startAt=now();
@@ -310,7 +309,6 @@ function answerClassic(symbol){
   const t=now();
   elapsed+=Math.min(t,until)-startAt;
   hit=classicVerdict(g,t>=until?null:symbol);
-  hit.angle=ui.querySelector('.answer .card')?.faceAngle??g.buzz.angle;
   classicStep('verdict');
 }
 function classicNext(){
@@ -325,6 +323,7 @@ function classicNext(){
   if(phase==='verdict'&&!hit.correct){classicStep('back');return}
   if(phase!=='verdict'&&phase!=='back')return;
   const retry=hit.retry,duel=!!g.duel;
+  if(!retry)comparisonArt=null;
   previousSeat=hit.seat;
   settleClassic(g,hit.symbol);hit=null;
   if(g.winner!==null){phase='end';draw();return}
@@ -364,22 +363,12 @@ function answerSpots(id){
   // Platz und Größe gehören zusammen. Dadurch bleiben alle Motive getrennt.
   return slots?original.map((p,i)=>({...original[slots[i]],k:p.k,deg:p.deg})):original;
 }
-function turnFace(card){
-  if(!g.buzz.slots)return;
-  const angle=hit?.angle??g.buzz.angle;
-  // Nur das Kartenbild drehen. Rand, Zeitring und Touchfläche bleiben zentriert.
-  const face=document.createElement('div');
-  face.className='turning-face';
-  while(card.firstChild)face.append(card.firstChild);
-  card.append(face);
-  const straight={transform:'rotate(0deg)'},turned={transform:'rotate('+angle+'deg)'};
-  face.style.transform=turned.transform;
-  if(phase!=='flight'&&phase!=='back')return;
+function moveSpots(card){
+  if(!g.buzz.slots||(phase!=='flight'&&phase!=='back'))return;
   const back=phase==='back',id=Number(card.dataset.card),d=parseFloat(card.style.width);
-  motion(face,back?[turned,straight]:[straight,turned]);
   const positions=answerSpots(id);
   const bounds=p=>({left:(p.x+.5)*d+'px',top:(p.y+.5)*d+'px',width:p.r*2*d+'px',height:p.r*2*d+'px'});
-  Array.from(face.children).forEach((e,i)=>{
+  Array.from(card.children).forEach((e,i)=>{
     const from=bounds(faces[id][i]),to=bounds(positions[i]);
     motion(e,back?[to,from]:[from,to]);
   });
@@ -390,13 +379,6 @@ function dial(){
   const ring=ui.querySelector('.dial');
   if(!ring)return;
   const ms=timeLeft();
-  if(g.buzz.slots){
-    // Dieselbe sichtbare Drehung für Treffer und Rückmeldung verwenden.
-    // Die Restzeit friert beim Pausieren ein und übersteht ein neues Layout.
-    const card=ui.querySelector('.answer .card');
-    card.faceAngle=g.buzz.angle+Math.sign(g.buzz.angle)*degreesPerSecond*(classicMS.answer-ms)/1000;
-    card.querySelector('.turning-face').style.transform='rotate('+card.faceAngle+'deg)';
-  }
   ring.style.setProperty('--time',100*ms/classicMS.answer+'%');
   color(ring,ms<500?'#ff5367':colors[g.buzz.seat]);
   if(!paused&&ms>0)dialFrame=requestAnimationFrame(dial);
@@ -415,17 +397,62 @@ function buzzers(){
   }
   for(const dir of [-1,1])box(ui,'count',C,450+dir*367,134,48,dir<0?180:0,g.duel?'Stechen':svg('stack')+(g.draw.length+1));
 }
+// Jede Farbe steht für jedes Motiv zur Wahl, auch mehrfach auf derselben Karte.
+const inks=[
+  [240,35,48],[255,133,12],[255,211,8],[115,196,25],[0,157,86],[0,189,183],
+  [0,170,246],[39,84,225],[151,67,197],[244,52,145],[150,83,42],[63,60,68],[203,211,226]
+];
+const darkFill=new Set(['spider','bomb','knight','glasses','yin']);
+const paleFill=new Set(['zebra','skull','ghost','ice','igloo','snowman','flower','pencil','bulb','bottle']);
+function tint(k,ink){
+  const source=originals[k],canvas=document.createElement('canvas');
+  if(ink[0]>190&&ink[1]>190)canvas.className='light';
+  function paint(){
+    const w=canvas.width=source.naturalWidth,h=canvas.height=source.naturalHeight;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(source,0,0);
+    const pixels=ctx.getImageData(0,0,w,h),p=pixels.data;
+    const dark=darkFill.has(k),pale=paleFill.has(k),range=k==='lock'?78:215;
+    for(let i=0;i<p.length;i+=4){
+      if(!p[i+3])continue;
+      const hi=Math.max(p[i],p[i+1],p[i+2]),lo=Math.min(p[i],p[i+1],p[i+2]);
+      // Dunkle Konturen, farbige Flächen und helle Reflexe getrennt abbilden.
+      // Bei schwarzen Figuren ist schon der dunkle Körper die Farbfläche.
+      const shade=dark?Math.min(1,.37+hi/35):Math.min(1,Math.max(0,(hi-20)/range));
+      const shine=dark?Math.max(0,(lo-34)/221):Math.max(0,(lo-120)/135);
+      for(let c=0;c<3;c++){
+        const base=10+(ink[c]-10)*shade;
+        p[i+c]=pale?base*(.67+.33*shine)+(255-base)*shine*.32:base+(255-base)*shine;
+      }
+    }
+    ctx.putImageData(pixels,0,0);
+  }
+  if(source.naturalWidth)paint();else source.addEventListener('load',paint,{once:true});
+  return canvas;
+}
+function comparisonCard(id,b,highlight){
+  const card=drawCard(ui,id,...b,0,'white',null,highlight,'stack next-card');
+  if(!classicHard)return card;
+  // Die acht Bilder über Pause, Resize und weitere Versuche hinweg wiederverwenden.
+  comparisonArt??=Object.fromEntries(cards[id].map(k=>[k,tint(k,inks[Math.floor(Math.random()*inks.length)])]));
+  for(const spot of card.children){
+    const art=spot.firstElementChild;
+    art.style.background='none';
+    art.append(comparisonArt[spot.dataset.symbol]);
+  }
+  return card;
+}
 function classicBoard(){
   cancelAnimationFrame(dialFrame);
   const [first,second]=classicPair(g),s=g.buzz.seat;
   const {a,b,hand}=classicLayout(s);
   if(s===null||phase==='back'){
     const one=drawCard(ui,first,...a,0,'#ffdc43',null,null,'reference');
-    const two=drawCard(ui,second,...b,0,'white',null,null,'stack next-card');
-    if(phase==='back'){turnFace(one);fly(one,hand,a)}
+    const two=comparisonCard(second,b,null);
+    if(phase==='back'){moveSpots(one);fly(one,hand,a)}
     if(phase==='reveal'){
       if(previousSeat!==null)fly(one,b,a);
-      motion(two,[
+      motion(two,classicHard?[{opacity:0},{opacity:0,offset:.47},{opacity:1}]:[
         {opacity:0,transform:'translate(-50%,-50%) perspective(950px) rotateY(-90deg)',offset:0},
         {opacity:0,transform:'translate(-50%,-50%) perspective(950px) rotateY(-90deg)',offset:.47},
         {opacity:1,transform:'translate(-50%,-50%)',offset:1}
@@ -434,15 +461,15 @@ function classicBoard(){
     buzzers();return;
   }
   const solved=hit&&!hit.retry?mark(hit.solution):null;
-  drawCard(ui,second,...b,0,'white',null,solved,'stack next-card');
+  comparisonCard(second,b,solved);
   const [x,y,d]=hand;
-  const holder=color(box(ui,'place answer',x,y,d,d),colors[s]);
+  const holder=color(box(ui,classicHard?'place answer hard':'place answer',x,y,d,d),colors[s]);
   holder.dataset.seat=s;
   if(phase==='answer')box(holder,'dial',d/2,d/2,d+34,d+34);
   const key=hit?.symbol,selected=key?mark(key,hit.correct?'good':'bad'):null;
   const card=drawCard(holder,first,d/2,d/2,d,0,phase==='answer'?'white':colors[s],phase==='answer'?answerClassic:null,selected,
     hit?(hit.correct?'won':'miss'):'',answerSpots(first));
-  turnFace(card);
+  moveSpots(card);
   if(solved&&!hit.correct)card.querySelector('[data-symbol="'+hit.solution+'"]').classList.add('good');
   if(phase==='flight'){fly(holder,a,hand);return}
   if(phase==='answer'){dial();return}
@@ -458,7 +485,7 @@ const angles=[0,0,90,180,180,-90];
 const names='Glühbirne Anker Spinne Baum Babyflasche Bombe Schneemann Lebkuchenmann Lippen Kerze Kaktus Schloss Karotte Springer Katze Hund Ziel Schere Schlüssel Notenschlüssel Clown Marienkäfer Herz Stift Delfin Dinosaurier Hand Drache Blitz Geist Feuer Ahornblatt Blume Schneeflocke Käse Eiswürfel Tropfen Uhr Iglu Mond Schildkröte Sonnenbrille Hammer Auge Vogel Kleeblatt Verkehrsschild Ausrufezeichen Fragezeichen Apfel Sonne Farbkleckse Totenkopf Spinnennetz Auto Yin-Yang Zebra'.split(' ');
 const labels=Object.fromEntries(Object.keys(pictures.images).map((k,i)=>[k,names[i]]));
 const modes=[
- ['classic','Klassisch','Gemeinsames Motiv entdeckt? Buzzern! In Hard wechseln die Motive den Platz und die Karte dreht sich weiter. Nach der Landung hast du 1,5 Sekunden zum Antippen. Bei einem Fehler setzt du für dieses Paar aus.'],
+ ['classic','Klassisch','Gemeinsames Motiv entdeckt? Buzzern! Nach der Landung hast du 1,5 Sekunden zum Antippen. Bei einem Fehler setzt du für dieses Paar aus. In Hard hat die Vergleichskarte Zufallsfarben. Auf der goldumrandeten Karte wechseln die Motive beim Flug den Platz.'],
  ['tower','Der Turm','Tippe auf deiner Karte das Motiv an, das auch in der Mitte liegt. Wer zuerst trifft, bekommt die Mitte als neue Karte. Der höchste Stapel gewinnt.'],
  ['well','Der Brunnen','Tippe auf deiner Karte das Motiv aus der Mitte an. Deine Karte wandert in die Mitte. Wer zuerst alle Karten ablegt, gewinnt.'],
  ['potato','Heiße Kartoffel','Finde auf deiner Karte ein Motiv eines anderen Platzes und tippe es an. Dein Stapel wandert dorthin. Bleibt er bei dir, zählt er gegen dich. Nach fünf Runden gewinnt die kleinste Summe.'],
@@ -483,7 +510,9 @@ const svg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';
 const style=document.createElement('style');
 style.textContent=Object.entries(pictures.images).map(([k,v])=>'.i-'+k+'{--pic:url("'+v+'")}').join('');
 document.head.append(style);
-const cache=Object.values(pictures.images).map(src=>{const i=new Image();i.src=src;return i});
+const originals=Object.fromEntries(Object.entries(pictures.images).map(([k,src])=>{
+  const i=new Image();i.src=src;return [k,i];
+}));
 function node(parent,cls,html='',tag='div'){
   const e=document.createElement(tag);e.className=cls;e.innerHTML=html;parent.append(e);return e;
 }
@@ -820,7 +849,7 @@ function countdown(){
   phase='count';schedule(1950);draw();
 }
 function resetTransient(){
-  cancelAnimationFrame(dialFrame);previousSeat=null;
+  cancelAnimationFrame(dialFrame);previousSeat=null;comparisonArt=null;
   clearTimeout(timer);choice={};wrong={};hit=null;paused=false;help=false;
 }
 function home(){resetTransient();phase='menu';g=null;draw()}
@@ -875,8 +904,8 @@ ui.addEventListener('pointerdown',e=>{
   const card=e.target.closest('.card.live');
   if(!card||!['live','answer'].includes(phase)||e.timeStamp<startAt-1)return;
   const r=card.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
-  // Touchpunkt aus der gedrehten Ansicht in die ursprüngliche Kartenlage zurückrechnen.
-  const a=((innerHeight>innerWidth?90:0)+(g.mode==='classic'?(card.faceAngle||0):angles[Number(card.closest('.place').dataset.seat)]))*Math.PI/180;
+  // Hochformat und die zum Platz ausgerichteten Karten der anderen Varianten.
+  const a=((innerHeight>innerWidth?90:0)+(g.mode==='classic'?0:angles[Number(card.closest('.place').dataset.seat)]))*Math.PI/180;
   card.pick(x*Math.cos(a)+y*Math.sin(a),y*Math.cos(a)-x*Math.sin(a));
 },{passive:false});
 ui.addEventListener('click',e=>{

@@ -16,7 +16,8 @@ button{position:fixed;display:grid;place-items:center;transform:translate(-50%,-
 .ready[aria-disabled="true"]{background:#102233;color:var(--team);border-color:var(--team)}
 .tool{top:92%;left:50%;width:min(7.8vh,5.3vw);aspect-ratio:1;border:1px solid #52607a;border-radius:50%;background:#14203a}
 .tool svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-#pause{top:80%}
+#home{left:calc(50% - min(18.5vh,14vw))}
+#pause{left:calc(50% + min(18.5vh,14vw))}
 .modes{position:fixed;top:50%;left:20%;transform:translate(-50%,-50%) rotate(90deg);display:flex;gap:.65vh;padding:.75vh;background:#070f20f5;border:1px solid #52607a;border-radius:2vh;box-shadow:0 5px 20px #0008}
 .modes.pink{left:80%;transform:translate(-50%,-50%) rotate(-90deg)}
 .modes button{position:static;transform:none;width:min(22vh,15vw);height:min(8.5vh,5.1vw);border-radius:1.3vh;background:#192741;color:#d6e2f5;font-size:min(2.9vh,1.85vw)}
@@ -26,6 +27,7 @@ button{position:fixed;display:grid;place-items:center;transform:translate(-50%,-
 <button class="ready" id="blue">BEREIT</button><button class="ready" id="pink">BEREIT</button>
 <div class="modes" role="group" aria-label="Schwierigkeit Blau"></div>
 <div class="modes pink" role="group" aria-label="Schwierigkeit Pink"></div>
+<button class="tool" id="home" aria-label="Hauptmenü" title="Hauptmenü" hidden><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg></button>
 <button class="tool" id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></svg></button>
 <button class="tool" id="full" aria-label="Vollbild"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
 <script>
@@ -243,6 +245,11 @@ function sync(){
   b.setAttribute('aria-label',(i?'Pink ':'Blau ')+b.textContent);
  });
  $('pause').hidden=!running;
+ $('home').hidden=state==='idle'&&!ready.some(Boolean);
+}
+function goHome(){
+ state='idle';ready=[false,false];scores=[0,0];moles=[];visible=[];fx=[];
+ origin=elapsed=goAt=0;sync();
 }
 function join(i){
  if(ready[i]||!['idle','over','paused'].includes(state))return;
@@ -302,6 +309,8 @@ buttons.forEach((b,i)=>{
 window.addEventListener('pointerup',e=>{if(first&&(ready.some(Boolean)||state==='count'))autoFull()});
 $('full').onclick=async()=>{first=false;try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
 $('pause').onclick=pause;
+$('home').onpointerdown=e=>{if(e.button===0){e.preventDefault();goHome()}};
+$('home').onclick=e=>{if(!e.detail)goHome()};
 canvas.onpointerdown=strike;
 document.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('resize',resize);

@@ -29,7 +29,7 @@ button:active,a:active{filter:brightness(1.25)}
 'use strict';
 const stage=document.querySelector('#stage'),canvas=document.querySelector('canvas'),controls=document.querySelector('#controls');
 let c=canvas.getContext('2d',{alpha:false});
-const H=900,mid=H/2,TAU=2*Math.PI,ROUND=60,ballR=19,discR=56;
+const H=900,mid=H/2,TAU=2*Math.PI,ROUND=60,ballR=7,discR=24;
 const ink='#081c30',cream='#fff3ce',brass='#e9ae52';
 const teams=[
  {name:'Blau',color:'#36d6ff',dark:'#0876bd',light:'#c5faff',dir:1},
@@ -40,7 +40,8 @@ const kinds=[
  {points:3,color:'#a43df0',light:'#d882ff',dark:'#56139b',life:4.3},
  {points:5,color:'#ffb411',light:'#ffe35a',dark:'#ba6206',life:2.6}
 ];
-const rows=[156,303,450,597,744],clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a);
+// Die Mitte bleibt frei. Auch für die inneren Bahnen muss man schräg zielen.
+const rows=[130,258,386,514,642,770],clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a);
 let W,S,origin,pullMax,scale,portrait,dpr,board,mode='menu',now=0,last=0,dirty=true;
 let scores=[0,0],drags=[null,null],snap=[0,0],pulse=[0,0],chains=[null,null],shots=[],targets=[],lanes=[],effects=[];
 const edge=i=>i?W-origin:origin;
@@ -75,17 +76,17 @@ function targetX(t,time){
  return S-discR+span*(t.right?1-f:f);
 }
 function wave(row,opening=false){
- const lane=lanes[row],center=row===2;
- const roll=Math.random(),type=opening?[0,1,0,2,0][row]:roll<.54?0:roll<.84?1:2;
+ const lane=lanes[row],center=Math.abs(rows[row]-mid)<100;
+ const roll=Math.random(),type=opening?[0,1,0,2,0,1][row]:roll<.54?0:roll<.84?1:2;
  const life=kinds[type].life*rand(.95,1.05);
  const back=opening?row===1||row===4:Math.random()<(center ? .21 : .41);
  const right=back&&(opening?row===1:Math.random()<.5);
  const hold=rand(.25,.43),depth=rand(.34,.78);
  let count=1;
- if(opening)count=center?3:row===0?2:1;
+ if(opening)count=row===2?3:row===0?2:1;
  else if(!back&&Math.random()<(center ? .8 : .46))count=Math.random()<.43?3:2;
- const span=W-2*S+2*discR,spacing=clamp(span*rand(.14,.24),discR*2+38,320);
- const start=now-(opening?[.54,.38,.69,.26,.44][row]*life:0);
+ const span=W-2*S+2*discR,spacing=clamp(span*(opening ? .115 : rand(.10,.18)),discR*2+16,235);
+ const start=now-(opening?[.54,.38,.69,.26,.44,.77][row]*life:0);
  for(let j=0;j<count;j++){
    targets.push({row,type,back,right,depth,hold,life,start:start+j*spacing*life/span});
  }
@@ -125,9 +126,9 @@ function smash(t,b,x){
  const k=kinds[t.type],y=rows[t.row],i=b.i;
  t.hit=true;scores[i]+=k.points;b.hits++;b.total+=k.points;pulse[i]=.32;
  if(b.hits>1)chains[i]={hits:b.hits,total:b.total,until:now+1.05};
- effects.push({x,y,i,type:t.type,age:0,bits:Array.from({length:17},(_,n)=>{
-   const a=n*TAU/17+rand(-.14,.14),v=rand(100,390);
-   return {vx:Math.cos(a)*v+b.vx*.047,vy:Math.sin(a)*v+b.vy*.047,spin:rand(-9,9),size:rand(5,16)};
+ effects.push({x,y,i,type:t.type,age:0,bits:Array.from({length:12},(_,n)=>{
+   const a=n*TAU/12+rand(-.14,.14),v=rand(70,215);
+   return {vx:Math.cos(a)*v+b.vx*.022,vy:Math.sin(a)*v+b.vy*.022,spin:rand(-9,9),size:rand(3,8)};
  })});
 }
 function step(dt){
@@ -144,8 +145,8 @@ function step(dt){
      if(end<=start)continue;
      const x0=targetX(t,start),dx=targetX(t,end)-x0;
      const x=b.x+b.vx*(start-from),y=b.y+b.vy*(start-from);
-     // Kleine Kulanz am Scheibenrand für die Anzeigeverzögerung am Tisch.
-     const f=contact(x-x0,y-rows[t.row],b.vx*(end-start)-dx,b.vy*(end-start),discR+ballR+4);
+     // Nur eine Berührung der beiden Kreise zählt, auch zwischen zwei Bildern.
+     const f=contact(x-x0,y-rows[t.row],b.vx*(end-start)-dx,b.vy*(end-start),discR+ballR);
      if(f>1)continue;
      hits.push({t,b,x:clamp(x0+dx*f,S,W-S),time:start+(end-start)*f});
    }
@@ -313,11 +314,11 @@ function drawBoard(){
  }
  for(let y=0;y<H;y+=17)for(let x=(y%2)*9;x<W;x+=18)dot(x,y,1.5,'#abffe410');
  for(const y of rows){
-   box(S-1,y-5,W-2*S+2,12,3,'#6ef3dc22');
-   box(S-1,y-6,W-2*S+2,10,3,'#06293eaa');
-   for(let x=W/2%80;x<W;x+=80)box(x-5,y-3,10,4,2,'#abdccc35');
+   box(S-1,y-2,W-2*S+2,6,2,'#6ef3dc22');
+   box(S-1,y-3,W-2*S+2,5,2,'#06293eaa');
+   for(let x=W/2%80;x<W;x+=80)box(x-4,y-2,8,2,1,'#abdccc35');
  }
- for(const y of [229.5,376.5,523.5,670.5])for(let j=-2;j<=2;j++){
+ for(const y of rows.slice(1).map((v,i)=>(v+rows[i])/2))for(let j=-2;j<=2;j++){
    const x=W/2+j*(W-2*S)/5;
    star(x,y,12,'#a3ead433',4,.39);dot(x-24,y,2,'#a3ead42a');dot(x+24,y,2,'#a3ead42a');
  }
@@ -330,8 +331,9 @@ function drawBoard(){
    box(S-16,0,16,H,0,grad(S-16,0,S,0,'#58281a','#ffd580','#bc712c','#402022'));
    box(S,0,7,H,0,'#02152277');
    for(const y of rows){
-     box(S-16,y-62,16,124,3,'#071c2c');
-     for(const k of [-1,1])box(S-17,y+60*k-3,18,6,2,brass);
+     const gap=discR+7;
+     box(S-16,y-gap,16,2*gap,3,'#071c2c');
+     for(const k of [-1,1])box(S-17,y+gap*k-3,18,6,2,brass);
    }
    for(const y of [293,607]){line([35,y,S-37,y],'#50636a',2);star(S/2,y,12,team.color,4,.33)}
    for(const y of [80,H-80]){bolt(30,y);bolt(S-38,y)}
@@ -351,8 +353,15 @@ function trim(){
    c.restore();
  }
 }
-function disc(x,y,r,type,numbers=true){
+function disc(x,y,r,type){
  const k=kinds[type];local(x,y,0,r/60);
+ if(r===discR){
+   // Breite Farbringe bleiben auch bei kleiner Darstellung auf dem LED-Tisch lesbar.
+   dot(0,2,62,ink);
+   dot(0,0,58,grad(0,-60,0,60,k.light,k.color,k.color,k.dark),cream,4);
+   dot(0,0,36,'#fff8e3');dot(0,0,23,k.color);dot(0,0,10,'#fff8e3');
+   c.restore();return;
+ }
  dot(1,6,61,'#02162480');dot(0,3,60,k.dark,ink,4);
  dot(0,0,59,grad(0,-58,0,58,k.light,k.color,k.dark),'#fff2c6',2.5);
  dot(0,0,55,null,k.dark,1.5);
@@ -361,17 +370,15 @@ function disc(x,y,r,type,numbers=true){
  c.beginPath();c.arc(0,0,52,3.77,4.77);paint(null,'#ffffff8c',3);
  c.beginPath();c.arc(0,0,52,.65,1.65);paint(null,'#fff29c66',2);
  for(const a of [-1,1]){
-   if(numbers){
-     local(a*46.6,0,-a*Math.PI/2);
-     words(k.points,0,0,21,'white',k.dark,3,'Arial');c.restore();
-   }else star(a*46,0,7.2,cream);
+   star(a*46,0,7.2,cream);
    star(0,a*46,6,cream,4,.35);
  }
  c.restore();
 }
 function marble(x,y,r,i){
  const t=teams[i];
- dot(x,y+3,r+2,ink);dot(x,y,r,radial(x-.31*r,y-.42*r,1.47*r,t.light,t.color,t.dark,'#103459'),t.light,2.5);
+ const rim=Math.min(2.5,r*.19);
+ dot(x,y+r*.07,r+rim,ink);dot(x,y,r-rim/2,radial(x-.31*r,y-.42*r,1.47*r,t.light,t.color,t.dark,'#103459'),t.light,rim);
  dot(x-r*.31,y-r*.4,r*.18,'#fff');dot(x-r*.51,y-r*.13,r*.067,'#fff');
 }
 // Die Schleuder wird in Blickrichtung der jeweiligen Person gezeichnet.
@@ -395,7 +402,7 @@ function sling(i,x,y,size,dx,dy,power,hint,angle=i*Math.PI){
    dot(0,v,9,brass,ink,2);dot(-2,v-3,3,cream);
  }
  dot(dx,dy,35,team.color+'26',team.color,2);
- marble(dx,dy,28,i);
+ marble(dx,dy,mode==='play'?ballR/size:28,i);
  c.restore();
 }
 function launcher(i){
@@ -405,10 +412,10 @@ function launcher(i){
  if(power){
    dx=-a.dx*dir*pullMax*power/k;dy=-a.dy*dir*pullMax*power/k;
    c.save();c.globalAlpha=.85;
-   for(let dist=54;dist<W;dist+=30){
+   for(let dist=40;dist<W;dist+=23){
      const px=x+a.dx*dist,py=mid+a.dy*dist;
      if(px<origin||px>W-origin||py<61||py>H-61)break;
-     dot(px,py,4.5,team.color,ink,1.6);
+     dot(px,py,2.5,team.color,ink,1);
    }
    c.restore();
  }
@@ -437,14 +444,14 @@ function drawEffects(){
  for(const e of effects){
    const t=e.age,k=kinds[e.type],team=teams[e.i];
    c.save();c.globalAlpha=clamp(1.5-3*t,0,1);
-   if(t<.22)dot(e.x,e.y,discR+140*t,null,team.color,6*(1-t/.22));
+   if(t<.22)dot(e.x,e.y,discR+95*t,null,team.color,4*(1-t/.22));
    e.bits.forEach((p,j)=>{
      local(e.x+p.vx*t,e.y+p.vy*t+170*t*t,p.spin*t+j,p.size);
      line([-1,-.35,.5,-.7,.85,.35,-.4,.65],null,0,[k.light,cream,k.color,team.color][j%4]);c.restore();
    });
    c.globalAlpha=clamp((.64-t)*5,0,1);
    local(e.x+team.dir*t*55,e.y,team.dir*Math.PI/2);
-   words('+'+k.points,0,0,58,team.color,ink,9,'Arial');c.restore();c.restore();
+   words('+'+k.points,0,0,40,team.color,ink,6,'Arial');c.restore();c.restore();
  }
 }
 function game(){
@@ -453,13 +460,13 @@ function game(){
  for(const t of targets)if(now>=t.start){
    const x=targetX(t,now),y=rows[t.row];
    disc(x,y,discR,t.type);
-   if(t.type===2)glint(x+31,y-37,10+6*Math.sin(now*9));
+   if(t.type===2)glint(x+discR*.56,y-discR*.69,6+3*Math.sin(now*9));
  }
  c.restore();
  for(let i=0;i<2;i++){launcher(i);hud(i)}
  for(const b of shots){
-   const v=Math.hypot(b.vx,b.vy),x=b.x-b.vx*93/v,y=b.y-b.vy*93/v;
-   line([x,y,b.x,b.y],grad(x,y,b.x,b.y,teams[b.i].color+'00',teams[b.i].color),18);
+   const v=Math.hypot(b.vx,b.vy),x=b.x-b.vx*62/v,y=b.y-b.vy*62/v;
+   line([x,y,b.x,b.y],grad(x,y,b.x,b.y,teams[b.i].color+'00',teams[b.i].color),ballR);
    marble(b.x,b.y,ballR,b.i);
  }
  drawEffects();
@@ -510,7 +517,7 @@ function centerArt(){
    ribbon(13,'60 SEKUNDEN');
    for(let j=0;j<3;j++){
      const x=(j-1)*210,y=174+(j===1?-16:0);
-     local(x,y,(j-1)*.17);disc(0,0,86,j,false);glint(48,-61,19);c.restore();
+     local(x,y,(j-1)*.17);disc(0,0,86,j);glint(48,-61,19);c.restore();
      words('+'+kinds[j].points,x,y+134,62,kinds[j].light,ink,9,'Arial');
    }
    for(const [x,y,r] of [[-309,82,13],[315,230,16],[-113,246,9],[113,102,10],[-261,-315,14],[258,-299,22]])glint(x,y,r);

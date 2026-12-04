@@ -316,6 +316,8 @@ const names={patty:'Patty',lettuce:'Salat',tomato:'Tomate',cheese:'Käse',onion:
 const height={base:29,patty:34,lettuce:33,tomato:27,cheese:29,onion:30,lid:85};
 const fillings=Object.keys(names).filter(k=>k!=='lid');
 const LOOK=6500,BUILD=15000,SLIDE=1280,ARRANGE=480,HOLD=1200;
+const MAX_FILLINGS=7,LOOK_STEP=500,MIN_LOOK=500;
+let lookTime=LOOK;
 const checkStep=()=>Math.min(360,2500/recipe.length);
 const reviewDuration=()=>SLIDE+ARRANGE+recipe.length*checkStep()+HOLD;
 let reviewStart=0,checked=-1;
@@ -376,8 +378,9 @@ function order(n){
  if(!items.includes('patty'))items[Math.floor(Math.random()*n)]='patty';
  return items;
 }
-function nextRound(size=3){
+function nextRound(size=3,duration=LOOK){
  round++;
+ lookTime=duration;
  const previous=recipe;
  do{recipe=order(size)}while(recipe.length===previous.length&&recipe.every((k,i)=>k===previous[i]));
  for(const p of players)Object.assign(p,{active:p.lives>0,items:[],time:null,loss:'',correct:false});
@@ -386,16 +389,17 @@ function nextRound(size=3){
  const view=stack(recipe,true)+ticket;
  $('#memory').classList.toggle('single',count===1);
  $('#memory').innerHTML=home+'<div class="order">'+view+'</div>'+(count>1?'<div class="order north">'+view+'</div>':'');
- until=performance.now()+LOOK;tick();
+ until=performance.now()+lookTime;tick();
 }
-// Beide Tischseiten verwenden dieselbe Uhr. Die zusätzliche Merkzeit zeigt den fertigen Burger.
+// Beide Tischseiten verwenden dieselbe Uhr.
 function layerInterval(n){
  const steps=n+1; // Belag und Deckel, der Boden liegt schon da.
  return (2200+2400/steps)/steps;
 }
 function assemble(elapsed){
  const interval=layerInterval(recipe.length);
- const progress=(elapsed-180)/interval;
+ // Die Animation wird mit der Merkzeit kürzer. Auch spät bleibt der fertige Burger sichtbar.
+ const progress=(elapsed*LOOK/lookTime-180)/interval;
  for(const burger of document.querySelectorAll('.order .stack')){
   for(let i=1;i<burger.children.length;i++){
    const layer=burger.children[i].firstElementChild;
@@ -613,7 +617,9 @@ function tick(){
  if(phase==='build'&&left<=0){reviewRound();return}
  if(phase==='review'&&left<=0){
   if(players.filter(p=>p.lives>0).length<(count===1?1:2))finish();
-  else{
+  else if(recipe.length===MAX_FILLINGS){
+   nextRound(MAX_FILLINGS,Math.max(MIN_LOOK,lookTime-LOOK_STEP));
+  }else{
    // Wer in dieser Runde das letzte Herz verloren hat, zählt für diese Runde noch mit.
    const allCorrect=players.every(p=>!p.active||p.correct);
    nextRound(recipe.length+(allCorrect?1:0));
@@ -621,8 +627,8 @@ function tick(){
   return;
  }
  if(phase==='memory'){
-  assemble(LOOK-left);
-  document.querySelectorAll('.arc').forEach(c=>c.style.strokeDashoffset=1-Math.min(1,left/LOOK));
+  assemble(lookTime-left);
+  document.querySelectorAll('.arc').forEach(c=>c.style.strokeDashoffset=1-Math.min(1,left/lookTime));
   const n=Math.ceil(left/100);
   if(lastTick!==n){document.querySelectorAll('.dial b').forEach(el=>el.textContent=(n/10).toFixed(1).replace('.',','));lastTick=n}
  }else if(phase==='build'||phase==='review'){

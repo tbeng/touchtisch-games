@@ -216,44 +216,61 @@ function makeTask(nx,ny,start,answer,time){
  out.splice(grid.routes[start].end,0,answer);
  return {...grid,start,out,answer,reverse:!!rand(2),time,reveal:2050};
 }
-// Die ersten beiden Runden bleiben hell. Danach wechseln die betroffenen
-// Runden pro Partie, bis im Finale jede Runde Wackelkontakte hat.
-function outageStages(level){
- if(!level)return Array(rounds).fill(0);
- const hard=level===2;
- return [0,0,...shuffle([1,hard?1:0,0]),...shuffle([2,2,hard?2:0,0]),3,3,3];
+// Je Viererblock eine Suchscheinwerfer-Runde. Dazwischen bleibt
+// mindestens eine Runde mit Wackelkontakt, auch an den Blockgrenzen.
+function beamRounds(){
+ const selected=[];
+ for(let i=0;i<rounds;i+=4){
+  const earliest=selected.length?selected.at(-1)+2:1;
+  selected.push(pick(four.map(j=>i+j).filter(n=>n>=earliest)));
+ }
+ return selected;
 }
-function outages(stage,hard){
- if(!stage)return [];
- const count=stage+(hard&&stage>1?1:0);
- let at=4400-stage*750+rand(1101)-(hard?300:0);
- return range(count).map(()=>{
-  const from=at,to=from+850+rand(301);
-  at=to+4700-stage*550+rand(1501)-(hard?600:0);
-  return {from,to};
- });
+function outages(time,hard){
+ const events=[];
+ let at=0;
+ while(at<time){
+  const from=at+(hard?1150:1550)+rand(hard?901:1051);
+  at=from+120+(hard?1000:900)+rand(201)+160;
+  events.push({from,to:at});
+ }
+ return events;
 }
 function deck(level){
- const inputs=bag(four),answers=bag(four);
- return outageStages(level).map((stage,i)=>{
+ const inputs=bag(four),answers=bag(four),beams=level?beamRounds():[];
+ return range(rounds).map(i=>{
   const t=makeTask([8,10,14][level]+(i>=6?2:0),[4,6,8][level],inputs(),answers(),[16000,22000,30000][level]);
-  t.outages=outages(stage,level===2);
+  t.beam=beams.includes(i)?{radius:level===2 ? .27 : .34,sweep:4600+rand(801)}:null;
+  t.outages=level&&!t.beam?outages(t.time,level===2):[];
   return t;
  });
 }
 function cableLight(events,ms){
+ if(!events.length)return 1;
+ // Auch bei mehreren Fehlversuchen läuft der Wackelkontakt weiter.
+ ms%=events.at(-1).to;
  for(const {from,to} of events){
   if(ms<from)break;
-  if(ms<to)return 1-.92*Math.min(1,(ms-from)/140,(to-ms)/180);
+  if(ms<to)return 1-Math.min(1,(ms-from)/120,(to-ms)/160);
  }
  return 1;
 }
+function beamPosition(ms,sweep){
+ // Vom Blitz zur Gegenseite und zurück, mit sanfter Umkehr an den Rändern.
+ return .5-.4*Math.cos(Math.PI*ms/sweep);
+}
 function updateLight(ms){
- const events=task().outages;
- if(!events.length)return;
- const cables=ui.querySelector('.cables');
- const opacity=String(+cableLight(events,lightOffset+ms).toFixed(3));
- if(cables.style.opacity!==opacity)cables.style.opacity=opacity;
+ const t=task();
+ ms+=lightOffset;
+ if(t.beam){
+  const spot=ui.querySelector('#beam');
+  const w=spot.ownerSVGElement.viewBox.baseVal.width;
+  spot.setAttribute('cx',w*beamPosition(ms,t.beam.sweep));
+ }else if(t.outages.length){
+  const cables=ui.querySelector('.cables');
+  const opacity=String(+cableLight(t.outages,ms).toFixed(3));
+  if(cables.style.opacity!==opacity)cables.style.opacity=opacity;
+ }
 }
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const pt=p=>p.map(v=>v.toFixed(2)).join(' ');
@@ -316,7 +333,15 @@ function wires(t,w,h,reveal){
  }
  for(const l of leads)body+=tube(l,l.d);
  for(const l of leads)for(const b of l.bridges)body+=tube(l,b.d,b);
- body='<g class="cables">'+body+'</g>';
+ if(t.beam&&!reveal){
+  // Dieselbe weiche Lichtfläche beleuchtet den Untergrund und maskiert
+  // nur die Kabel. Die Buchsen werden anschließend unmaskiert gezeichnet.
+  defs+='<radialGradient id="falloff"><stop offset="0" stop-color="#fffbd9"/><stop offset=".74" stop-color="#fffbd9"/><stop offset="1" stop-color="#fffbd9" stop-opacity="0"/></radialGradient>'+
+   '<ellipse id="beam" cx="'+w*.1+'" cy="'+h*.5+'" rx="'+w*t.beam.radius+'" ry="'+h*.74+'" fill="url(#falloff)"/>'+
+   '<mask id="litArea" maskUnits="userSpaceOnUse" x="0" y="0" width="'+w+'" height="'+h+'" style="mask-type:alpha"><use href="#beam"/></mask>'+
+   '<clipPath id="field"><rect width="'+w+'" height="'+h+'" rx="36"/></clipPath>';
+  body='<use href="#beam" opacity=".13" clip-path="url(#field)"/><g class="cables" mask="url(#litArea)">'+body+'</g>';
+ }else body='<g class="cables">'+body+'</g>';
  const ring=(radius,fill,stroke,sw,cl='')=>'<circle r="'+radius+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" class="'+cl+'"/>';
  const jack=(input,j,content)=>'<g transform="translate('+pt(socket(input,j))+') scale('+r/50+')">'+content+'</g>';
  for(const j of four){

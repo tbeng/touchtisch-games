@@ -84,6 +84,14 @@ button.spot:focus-visible{outline-color:#6427a4}
 .buzzer .points{display:flex;align-items:center;justify-content:center;gap:6px;min-width:2.45em;height:1.65em;border-radius:2em;background:#2e1252;color:white;font:900 .64em/1 Arial,sans-serif;letter-spacing:0;padding:0 .34em}
 .points svg{height:1em;width:1em}
 .buzzer.out{opacity:.38;box-shadow:none;filter:saturate(.4)}
+.reaction,.last-reaction{display:flex;align-items:center;justify-content:center;gap:.22em;white-space:nowrap;pointer-events:none;font:900 34px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0}
+.reaction{z-index:2;border:3px solid var(--c);border-radius:32px;background:var(--deep);color:white;box-shadow:0 4px 0 #1c0a37}
+.reaction svg,.last-reaction svg{width:.86em;height:.86em;stroke-width:2.4}
+.reaction svg{color:var(--c)}
+.reaction small,.last-reaction small{font-size:.66em}
+.buzzer.timed{padding-bottom:36px}
+.buzzer.timed.out{opacity:.68}
+.last-reaction{position:absolute;bottom:11px;left:0;right:0;font-size:25px}
 .buzzer:not(:disabled):active{filter:brightness(1.2)}
 .dial{border-radius:50%;background:conic-gradient(var(--c) var(--time,100%),#38175155 0);pointer-events:none;box-shadow:0 0 0 4px #260943,0 8px 34px #16072c70}
 .verdict{border:5px solid var(--c);background:var(--deep);color:white;border-radius:50%;font:1000 39px/1 Arial,sans-serif;box-shadow:0 4px 0 #1c0a37;pointer-events:none}
@@ -293,14 +301,16 @@ const pictures={"images":{"bulb":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
 // Flug, Aufdecken und Rückmeldung zählen nicht zur Antwortzeit.
 const classicMS={reveal:460,flight:280,answer:1500,back:240,verdict:480};
 let previousSeat=null,dialFrame=0,comparisonArt=null,answerArt=null;
+let revealedAt=0,lastBuzz=null;
 function classicStep(next){
   phase=next;
   if(next==='live'||next==='answer')startAt=now();
   if(next!=='live')schedule(classicMS[next]);
   draw();
 }
-function pressBuzz(s){
+function pressBuzz(s,pressedAt=now()){
   if(paused||phase!=='live'||!buzz(g,s,classicHard))return;
+  lastBuzz={seat:s,ms:Math.max(0,Math.round(pressedAt-revealedAt))};
   elapsed+=now()-startAt;
   if(classicHard)answerArt=randomArt(classicPair(g)[0],comparisonArt);
   classicStep('flight');
@@ -320,7 +330,11 @@ function classicNext(){
     if(now()<until){timer=setTimeout(classicNext,Math.ceil(until-now()));return}
     answerClassic(null);return;
   }
-  if(phase==='reveal'){previousSeat=null;classicStep('live');return}
+  if(phase==='reveal'){
+    // Jetzt ist die Karte vollständig sichtbar und der Buzzer wird freigegeben.
+    // Bei weiteren Versuchen zählt weiterhin das Aufdecken dieses Paars.
+    previousSeat=null;revealedAt=now();classicStep('live');return;
+  }
   if(phase==='verdict'&&!hit.correct){classicStep('back');return}
   if(phase!=='verdict'&&phase!=='back')return;
   const retry=hit.retry,duel=!!g.duel;
@@ -385,6 +399,19 @@ function dial(){
   color(ring,ms<500?'#ff5367':colors[g.buzz.seat]);
   if(!paused&&ms>0)dialFrame=requestAnimationFrame(dial);
 }
+function reactionText(){
+  return svg('watch')+'<span>'+lastBuzz.ms+' <small>ms</small></span>';
+}
+function showReaction(s,[x,y,d]){
+  // Fest am Platz, außerhalb des Zeitrings und zur jeweiligen Tischkante lesbar.
+  const offset=d/2+132;
+  const positions=[[x+offset,818],[x-offset,818],[130,y-offset],
+    [x-offset,82],[x+offset,82],[W-130,y+offset]];
+  const label=color(box(ui,'reaction',...positions[s],192,62,angles[s],reactionText()),colors[s]);
+  label.style.fontSize=Math.min(34,170/(2.2+.56*String(lastBuzz.ms).length))+'px';
+  label.dataset.seat=s;
+  label.ariaLabel='Reaktionszeit Platz '+(s+1)+', '+lastBuzz.ms+' Millisekunden';
+}
 function buzzers(){
   const x=W*.265,w=Math.min(308,W*.294),h=118;
   const centers=[[x,818],[W-x,818],[77,450],[W-x,82],[x,82],[W-77,450]];
@@ -393,7 +420,11 @@ function buzzers(){
     const eligible=phase==='back'?active(g,p)&&s!==hit.seat&&!g.buzz.blocked.includes(s):canBuzz(g,p);
     const text=eligible?'BUZZ':svg('x');
     const e=button(b,'buzzer'+(eligible?'':' out'),w/2,w/2,w,h,0,'Buzzern · Platz '+(s+1),
-      text+'<span class="points">'+svg('stack')+score(g,p)+'</span>',()=>pressBuzz(s));
+      text+'<span class="points">'+svg('stack')+score(g,p)+'</span>',t=>pressBuzz(s,t));
+    if(lastBuzz?.seat===s){
+      e.classList.add('timed');
+      node(e,'last-reaction',reactionText(),'span');
+    }
     e.style.fontSize=w*.155+'px';
     e.disabled=!eligible||phase!=='live';
   }
@@ -492,6 +523,7 @@ function classicBoard(){
   const solved=hit&&!hit.retry?mark(hit.solution):null;
   comparisonCard(second,b,solved);
   const [x,y,d]=hand;
+  showReaction(s,hand);
   const holder=color(box(ui,classicHard?'place answer hard':'place answer',x,y,d,d),colors[s]);
   holder.dataset.seat=s;
   if(phase==='answer')box(holder,'dial',d/2,d/2,d+34,d+34);
@@ -523,6 +555,7 @@ const modes=[
  ['triple','Drilling','Finde ein Motiv auf mindestens drei Karten. Wähle an deinem Platz eine ihrer Nummern und tippe das Motiv an. Du erhältst drei Karten. Wer die meisten sammelt, gewinnt.']
 ];
 const icons={
+ watch:'<circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m6 2 2-2m-8 8 3-4"/>',
  plus:'<path d="M12 4v16M4 12h16"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
  next:'<path d="m9 5 7 7-7 7"/>',prev:'<path d="m15 5-7 7 7 7"/>',
  play:'<path d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z" fill="currentColor"/>',
@@ -596,7 +629,7 @@ function layout(id){
 const faces=cards.map((_,i)=>layout(i));
 let W=1600,C=800,mode=0,g=null,joined=new Set(),paused=false,help=false;
 let classicSize=defaultClassicSize,classicHard=false;
-let phase='menu',left=0,until=0,timer=0,hit=null,choice={},wrong={},startAt=0,elapsed=0;
+let phase='menu',left=0,until=0,timer=0,hit=null,choice={},wrong={},startAt=0,elapsed=0,pausedAt=0;
 const now=()=>performance.now();
 async function fullscreen(){
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}
@@ -880,6 +913,7 @@ function countdown(){
 }
 function resetTransient(){
   cancelAnimationFrame(dialFrame);previousSeat=null;comparisonArt=null;answerArt=null;
+  lastBuzz=null;revealedAt=0;
   clearTimeout(timer);choice={};wrong={};hit=null;paused=false;help=false;
 }
 function home(){resetTransient();phase='menu';g=null;draw()}
@@ -890,12 +924,15 @@ function start(){
 }
 function pause(){
   if(!g||phase==='end'||paused)return;
-  if(phase==='live'||phase==='answer')elapsed+=Math.max(0,Math.min(now(),phase==='answer'?until:Infinity)-startAt);
-  left=Math.max(1,until-now());clearTimeout(timer);paused=true;draw();
+  pausedAt=now();
+  if(phase==='live'||phase==='answer')elapsed+=Math.max(0,Math.min(pausedAt,phase==='answer'?until:Infinity)-startAt);
+  left=Math.max(1,until-pausedAt);clearTimeout(timer);paused=true;draw();
 }
 function resume(){
   if(!paused)return;
-  paused=false;if(phase==='live'||phase==='answer')startAt=now();
+  const resumedAt=now();
+  if(g.mode==='classic')revealedAt+=resumedAt-pausedAt;
+  paused=false;if(phase==='live'||phase==='answer')startAt=resumedAt;
   if(phase!=='live')schedule(left);draw();
 }
 function guess(s,k){
@@ -930,7 +967,7 @@ ui.addEventListener('pointerdown',e=>{
   keyboard=false;e.preventDefault();
   if(e.target.closest('[inert]'))return;
   const b=e.target.closest('button');
-  if(b){if(!b.disabled)b.action();return}
+  if(b){if(!b.disabled)b.action(e.timeStamp);return}
   const card=e.target.closest('.card.live');
   if(!card||!['live','answer'].includes(phase)||e.timeStamp<startAt-1)return;
   const r=card.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
@@ -940,7 +977,7 @@ ui.addEventListener('pointerdown',e=>{
 },{passive:false});
 ui.addEventListener('click',e=>{
   const b=e.target.closest('button');
-  if(e.detail===0&&b&&!b.disabled&&!b.closest('[inert]'))b.action();
+  if(e.detail===0&&b&&!b.disabled&&!b.closest('[inert]'))b.action(e.timeStamp);
 });
 document.addEventListener('keydown',e=>{
   keyboard=true;

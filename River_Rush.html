@@ -296,6 +296,8 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     }
     // Nach einer Minute dreifaches Tempo, danach sanft weiter bis maximal vierfach.
     function current(){return time<=60?1+time/30:4-Math.exp(-(time-60)/30)}
+    const baseDrift=68,forwardShare=.25;
+    function riverSpeed(){return baseDrift*current()}
     function bump(side,bx,by,nx=-1,ny=0){
       if(wreck)return;
       impact={t:time,x:bx,y:by};v*=.36;
@@ -318,7 +320,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     function step(h){
       if(wreck){sinkStep(h);return}
       time+=h;
-      const drift=34*current();
+      const drift=riverSpeed();
       w*=Math.exp(-5*h);
       // Nach längerem Verkanten richtet die Strömung den Rumpf aus.
       if(x>=markX+18){markX=x;markTime=time}
@@ -336,7 +338,8 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       v*=Math.exp(-2.05*h);slide*=Math.exp(-2.7*h);
       // Die Strömung wirkt auch quer oder mit dem Heck voraus.
       water+=drift*h;
-      x+=Math.max(drift*.35,drift+v*Math.cos(a))*h;
+      // Ein Schlag bewegt das Boot vor allem seitlich. Nur ein Viertel wirkt flussabwärts.
+      x+=Math.max(drift*.35,drift+forwardShare*v*Math.cos(a))*h;
       y+=(slide+(v+.34*drift)*Math.sin(a))*h;
       if(!sections.has(Math.floor(x/length)+ahead))terrain();
       resolveContacts();
@@ -346,7 +349,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       if(wreck)saveBest(true);
     }
     function resolveContacts(){
-      const nearby=[],drift=34*current();
+      const nearby=[],drift=riverSpeed();
       for(const b of sections.values())for(const o of b.objects)if(Math.abs(x-o.s)<155)nearby.push(o);
       // Kontakt am Rumpf auflösen. Ein Aufprall darf das Boot kurz zurückwerfen.
       for(let pass=0;pass<10;pass++){
@@ -396,7 +399,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     }
     function sinkStep(h){
       const r=wreck;
-      r.t+=h;water+=34*current()*h;
+      r.t+=h;water+=riverSpeed()*h;
       if(r.t<=breakAt){
         const drag=Math.exp(-3.6*r.t);
         x+=h*(r.dx*drag+12);y+=h*r.dy*drag;a+=h*r.spin*drag;

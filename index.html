@@ -29,8 +29,8 @@ a:active,button:active{filter:brightness(1.24);transform:scale(.975)}
 .people{gap:.46em;font-size:.61em;font-weight:600;letter-spacing:.01em;color:#eef0ff;margin-top:.43em}
 .people svg{width:1.34em;height:1.22em;fill:currentColor}
 .defs{position:absolute;width:0;height:0;overflow:hidden}
-@media(min-aspect-ratio:6/5){nav{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}.caption{display:flex;flex-direction:column;justify-content:end;height:39%;font-size:min(1.51vw,3.3vh);padding:0 6% 8%;background:linear-gradient(transparent,#090c1c 42%)}.art{height:83%}}
-@media(max-aspect-ratio:6/5){nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr))}nav a{height:auto}main{min-height:560px;--gap:1.4vmin}.art{width:45%;height:100%;left:-1%;overflow:hidden}.caption{height:100%;display:flex;flex-direction:column;justify-content:center;margin-left:40%;padding:0 3% 0 6%;font-size:3.25vw;background:linear-gradient(90deg,transparent,#090c1c99 28%)}}
+@media(min-aspect-ratio:6/5){nav{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}.caption{display:flex;flex-direction:column;justify-content:end;height:39%;font-size:min(1.29vw,3.3vh);padding:0 6% 8%;background:linear-gradient(transparent,#090c1c 42%)}.art{height:83%}}
+@media(max-aspect-ratio:6/5){nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr))}nav a{height:auto}main{min-height:560px;--gap:1.4vmin}.art{width:45%;height:100%;left:-1%;overflow:hidden}.caption{height:100%;display:flex;flex-direction:column;justify-content:center;margin-left:40%;padding:0 3% 0 6%;font-size:3.25vw;background:linear-gradient(90deg,transparent,#090c1c99 28%)}}
 @media(max-width:540px) and (orientation:portrait){main{min-height:640px}.caption{font-size:3.45vw;white-space:normal}.people{font-size:.73em}}
 </style>
 </head>
@@ -108,6 +108,38 @@ a:active,button:active{filter:brightness(1.24);transform:scale(.975)}
 <path d="m129 32-10-21m41 15 1-21m30 28 13-20" stroke="#fff6c7" stroke-width="7"/>
 </svg>
 <span class="caption">Mole Rush<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>2 Spieler</span></span>
+</a>
+<a href="Fruit_Battle.html" style="--base:#301451;--light:#a634a3">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<defs>
+ <radialGradient id="fruitRed" cx=".38" cy=".05" r=".9"><stop stop-color="#ff8963"/><stop offset=".52" stop-color="#ff384b"/><stop offset="1" stop-color="#df0649"/></radialGradient>
+ <path id="fruitSeed" d="M0-9Q-10 7 0 8 10 7 0-9" fill="#32142e"/>
+ <path id="fruitWedge" d="M-10-31Q0-35 10-31L0-4Z" fill="#ff9314"/>
+</defs>
+<path fill="#ff4476" d="M137 128Q80 86 41 94q-31 2-23 15 5 8 21 0 24-8 81 38L43 141q54 11 72 34l103-49q44-43 81-46 18-3 12-13-6-12-27 4-23 16-67 20l33-39z"/>
+<g fill="#ff6583"><circle cx="42" cy="76" r="8"/><circle cx="15" cy="87" r="4"/><circle cx="297" cy="99" r="6"/><circle cx="232" cy="40" r="5"/><circle cx="94" cy="190" r="6"/></g>
+<g transform="translate(256 165) rotate(21) scale(.92 1)">
+ <circle r="48" fill="#fa5916" stroke="#321335" stroke-width="6"/><circle cy="-5" r="43" fill="#ffb717"/><circle cy="-5" r="37" fill="#fff6ae"/>
+ <g transform="translate(0 -5)"><use href="#fruitWedge"/><use href="#fruitWedge" transform="rotate(45)"/><use href="#fruitWedge" transform="rotate(90)"/><use href="#fruitWedge" transform="rotate(135)"/><use href="#fruitWedge" transform="rotate(180)"/><use href="#fruitWedge" transform="rotate(225)"/><use href="#fruitWedge" transform="rotate(270)"/><use href="#fruitWedge" transform="rotate(315)"/></g>
+</g>
+<g transform="translate(77 44) rotate(-31) scale(1 .83)">
+ <circle r="37" fill="#b86a2d" stroke="#301534" stroke-width="5"/><circle cy="-4" r="33" fill="#a5ed26"/><circle cy="-4" r="11" fill="#fffca7"/><circle cy="-4" r="18" fill="none" stroke="#262338" stroke-dasharray="1 8.42" stroke-width="4"/>
+</g>
+<g transform="translate(158 122) rotate(-26)">
+ <path d="M-82-17A82 80 0 0 1 82-17Z" fill="#108c54" stroke="#261433" stroke-width="6"/>
+ <path d="M-70-17Q-57-71-21-88q-25 32-28 71m35 0Q-11-72 5-94 14-54 9-17m23 0Q39-58 28-83q28 21 29 66" fill="#95ed30"/>
+ <path d="M-61-55q10-19 29-26" stroke="#efffbc" stroke-width="6" fill="none"/>
+ <path d="M-96 16a96 89 0 0 0 192 0Z" fill="#139754" stroke="#241335" stroke-width="6"/>
+ <path d="M-93 16a93 78 0 0 0 186 0Z" fill="#aaf63b"/>
+ <path d="M-85 16a85 70 0 0 0 170 0Z" fill="#fff9b6"/>
+ <path d="M-79 16a79 63 0 0 0 158 0Z" fill="url(#fruitRed)"/>
+ <use href="#fruitSeed" transform="translate(-54 33) rotate(-60)"/><use href="#fruitSeed" transform="translate(-32 50) rotate(-32)"/><use href="#fruitSeed" transform="translate(0 59)"/><use href="#fruitSeed" transform="translate(32 50) rotate(32)"/><use href="#fruitSeed" transform="translate(54 33) rotate(60)"/>
+ <path d="M-66 23h65m17 0h10" stroke="#ffb8a2" stroke-width="4"/>
+ <path d="M-212 15Q-20-21 215-12-4-1-212 15" fill="#69faff"/><path d="M-194 12Q-12-14 215-12-14-4-194 12" fill="white"/>
+</g>
+<use href="#glint" transform="translate(261 68) scale(1.22)"/><use href="#glint" transform="translate(47 181) scale(.77)"/><use href="#glint" transform="translate(275 27) scale(.48)"/>
+</svg>
+<span class="caption">Fruit Battle<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>2 Spieler</span></span>
 </a>
 <a href="Neon_Hockey.html" style="--base:#201050;--light:#4141a6">
 <svg class="art" viewBox="0 0 320 246" aria-hidden="true">

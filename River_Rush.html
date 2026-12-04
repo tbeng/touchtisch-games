@@ -33,17 +33,19 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
 #tools{position:absolute;bottom:14.5%;left:0;right:0;display:flex;justify-content:center;gap:3vmin}
 #tools button{width:max(12vmin,44px);height:max(12vmin,44px)}
 #setup{position:absolute;bottom:14.5%;left:5%;right:5%;display:grid;gap:2.3vmin;color:white;text-align:center}
-#setup .label{display:inline-block;padding:.55vmin 2vmin;margin-bottom:1vmin;border-radius:3vmin;background:#052638f5;font-size:3.2vmin}
 #setup .choices{display:flex;gap:1.5vmin}
-#setup button{flex:1;min-width:0;height:max(12vmin,44px);border-radius:2.7vmin;align-content:center;gap:.55vmin;font-size:4.1vmin;font-weight:900}
-#setup small{font-size:3vmin;font-weight:650;font-variant-numeric:tabular-nums}
-#setup button[aria-pressed="true"]{background:#a0ffec;color:#052638;box-shadow:0 .7vmin 0 #051e2c,inset 0 0 0 .5vmin #fff}
-#setup button[aria-pressed="true"] small{color:#08434a}
+#setup button{flex:1;min-width:0;height:max(11vmin,44px);border-radius:2.7vmin;font-size:4.35vmin;font-weight:900}
+#setup button[aria-pressed="true"],#quick[aria-checked="true"]{background:#ffda45;color:#052638;box-shadow:0 .7vmin 0 #051e2c,inset 0 0 0 .45vmin #fff2a7}
+#setup #quick{justify-self:center;display:flex;align-items:center;gap:3vmin;padding:0 4.4vmin;font-size:3.9vmin}
+#quick .switch{display:flex;align-items:center;width:10vmin;height:5.6vmin;padding:.6vmin;border-radius:3vmin;background:#53748a}
+#quick .switch::after{content:"";width:4.4vmin;height:4.4vmin;border-radius:50%;background:white}
+#quick[aria-checked="true"] .switch{justify-content:flex-end;background:#073349}
+#quick[aria-checked="true"] .switch::after{background:#ffda45}
 #modeLabel{display:block;font-size:2.5vmin;white-space:nowrap}
 #title,.hinweis,.ende{position:absolute;text-align:center;pointer-events:none}
 #title{left:0;right:0;top:12%;margin:0;font:italic 1000 13vmin/.85 "Arial Black",system-ui,sans-serif;letter-spacing:-.06em;transform:rotate(-6deg);text-shadow:0 1.2vmin #052638,0 2vmin 2.6vmin #052638aa;-webkit-text-stroke:1.3vmin #052638;paint-order:stroke fill}
 #title span{display:block;color:#ffda33}
-.hinweis{top:34%;left:50%;transform:translate(-50%,-50%);background:#052638ee;padding:1.8vmin 3.6vmin;border-radius:4vmin;white-space:nowrap;font-size:4.2vmin}
+.hinweis{top:38%;left:50%;transform:translate(-50%,-50%);background:#052638ee;padding:1.8vmin 3.6vmin;border-radius:4vmin;white-space:nowrap;font-size:4.2vmin}
 .paused .karte{filter:brightness(.53)}
 .paused .hinweis{font-size:9vmin;top:40%;background:none;text-shadow:0 .6vmin 1vmin #052638}
 .ende{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(transparent 10%,#06253bd9 37%,#06253bf2 66%,#06253be6);font-size:5vmin}
@@ -57,14 +59,13 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
 .games svg{width:1.22em;height:1.22em;fill:currentColor;stroke:none}
 .games:focus-visible{outline:3px solid white;outline-offset:3px}
 .games:active{background:#315278}
-.games{bottom:calc(14.5% + 53vmin);left:4vmin;transform:translateY(50%)}
-#river:not(.paused) #tools{bottom:calc(14.5% + 53vmin);left:auto;right:4vmin;transform:translateY(50%);gap:2vmin}
+.games{bottom:calc(14.5% + 40vmin);left:4vmin;transform:translateY(50%)}
+#river:not(.paused) #tools{bottom:calc(14.5% + 40vmin);left:auto;right:4vmin;transform:translateY(50%);gap:2vmin}
 @media (min-aspect-ratio:4/5) and (max-aspect-ratio:5/4){
   #title{top:14%;font-size:9vmin}
   #river:not(.paused) .hinweis{display:none}
   #setup{gap:1vmin}
   #setup button{height:max(10vmin,44px)}
-  .games,#river:not(.paused) #tools{bottom:calc(14.5% + 46vmin)}
 }
 #home{position:absolute;z-index:2;bottom:14.5%;left:6%;width:max(9vmin,44px);height:max(9vmin,44px)}
 </style>
@@ -210,21 +211,12 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
       <button id="full" type="button" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
     </div>
     <div id="setup">
-      <div role="group" aria-labelledby="startLabel">
-        <div class="label" id="startLabel">Starttempo</div>
-        <div class="choices">
-          <button id="easy" type="button">Einfach<small></small></button>
-          <button id="normal" type="button">Mittel<small></small></button>
-          <button id="fast" type="button">Schwer<small></small></button>
-        </div>
+      <div class="choices" role="group" aria-label="Schwierigkeit">
+        <button id="easy" type="button">Einfach</button>
+        <button id="normal" type="button">Mittel</button>
+        <button id="fast" type="button">Schwer</button>
       </div>
-      <div role="group" aria-labelledby="riseLabel">
-        <div class="label" id="riseLabel">Beschleunigung · Tempo nach 60 s</div>
-        <div class="choices">
-          <button id="gentle" type="button">+ Sanft<small></small></button>
-          <button id="quick" type="button">++ Schnell<small></small></button>
-        </div>
-      </div>
+      <button id="quick" type="button" role="switch" aria-checked="false">Beschleunigung ++<span class="switch" aria-hidden="true"></span></button>
     </div>
     <div class="ende" hidden>
       <strong>GAME OVER</strong>
@@ -243,7 +235,7 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
     const distanceText=q('[data-distance]'),bestText=q('[data-best]'),lives=q('.leben');
     const full=q('[data-full]'),empty=q('[data-empty]'),paddles=[q('.links'),q('.rechts')];
     const immunity=2,metresPerUnit=1/24;
-    const setup=q('#setup'),modes=[q('#easy'),q('#normal'),q('#fast')],rates=[q('#gentle'),q('#quick')];
+    const setup=q('#setup'),modes=[q('#easy'),q('#normal'),q('#fast')],quick=q('#quick');
     // Streckeneinheiten pro Sekunde. Die schnellen Varianten behalten die bisherigen Rekorde.
     const levels=[
       {name:'Einfach',start:36,gentle:72,keys:['easy.gentle','easy.quick']},
@@ -251,14 +243,13 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
       {name:'Schwer',start:136,gentle:272,keys:['hard.gentle','2x']}
     ];
     const recordKeys=levels.flatMap(level=>level.keys.map(key=>'river-rush.best-metres.'+(key?key+'.':'')+'v1'));
-    const speedText=s=>(s*metresPerUnit).toFixed(1).replace('.',',')+' m/s';
     const metres=n=>n.toLocaleString('de-DE')+' m';
     const valid=n=>Number.isSafeInteger(n)&&n>0?n:0;
     function readBest(key){
       try{return valid(Number(localStorage.getItem(key)))}catch{return 0}
     }
     const records=recordKeys.map(readBest);
-    let mode=1,rate=1;
+    let mode=1,rate=0;
     const slot=()=>2*mode+rate;
     let best=records[slot()],saved=best,lastSave=-Infinity;
     function saveBest(force=false){
@@ -269,15 +260,9 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
       try{localStorage.setItem(key,String(best))}catch{}
     }
     function showOptions(){
-      modes.forEach((button,i)=>{
-        button.setAttribute('aria-pressed',String(i===mode));
-        button.querySelector('small').textContent=speedText(levels[i].start);
-      });
-      rates.forEach((button,i)=>{
-        button.setAttribute('aria-pressed',String(i===rate));
-        button.querySelector('small').textContent=speedText(speedAt(60,mode,i));
-      });
-      q('#modeLabel').textContent=levels[mode].name+' '+(rate?'++':'+');
+      modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===mode)));
+      quick.setAttribute('aria-checked',String(Boolean(rate)));
+      q('#modeLabel').textContent=levels[mode].name+(rate?' ++':'');
     }
     function selectMode(next,nextRate){
       if(started||(next===mode&&nextRate===rate))return;
@@ -288,7 +273,7 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
       showOptions();paint();
     }
     modes.forEach((button,i)=>button.addEventListener('click',()=>selectMode(i,rate)));
-    rates.forEach((button,i)=>button.addEventListener('click',()=>selectMode(mode,i)));
+    quick.addEventListener('click',()=>selectMode(mode,1-rate));
     window.addEventListener('storage',e=>{
       const i=recordKeys.indexOf(e.key);if(i<0)return;
       const n=valid(Number(e.newValue));
@@ -553,7 +538,7 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
       // Beim ersten Schlag gleitet die Ansicht in die Spielposition.
       const progress=started?(reduced.matches?1:ease(ramp(time,0,.42))):0;
       if(progress!==viewProgress){
-        const menu=.145*viewHeight+540*(viewHeight<=675 ? .46 : .53);
+        const menu=.145*viewHeight+540*.40;
         const behind=menu+(Math.max(175,.26*viewHeight)-menu)*progress;
         map.setAttribute('viewBox','0 '+(740+behind-viewHeight)+' 540 '+viewHeight);
         viewProgress=progress;

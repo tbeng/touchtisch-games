@@ -329,7 +329,7 @@ function diamond(x,y,r,col){
  c.fillStyle='#ffffff77';c.beginPath();c.moveTo(-r,-r);c.lineTo(r,-r);c.lineTo(0,0);c.fill();
  c.fillStyle='#0004';c.beginPath();c.moveTo(r,r);c.lineTo(-r,r);c.lineTo(0,0);c.fill();c.restore();
 }
-function tile(a,x,y,u,col,selected){
+function tile(a,x,y,u,col,selected,preview=false){
  c.save();c.translate(x,y);c.scale(u,u);
  const has=(i,j)=>a.some(([v,w])=>v===i&&w===j);
  function layer(m,dy,color){
@@ -339,6 +339,22 @@ function tile(a,x,y,u,col,selected){
    if(has(i,j+1))box(i+m,j+.5+dy,1-2*m,1,0,color);
    if(has(i+1,j)&&has(i,j+1)&&has(i+1,j+1))box(i+.5,j+.5+dy,1,1,0,color);
   }
+ }
+ if(preview){
+  // Broad, solid marks survive downsampling on the LED table. Keep the
+  // outside contour connected so the squares still read as a single piece.
+  const dark='#091d29',line=Math.max(.10,1.5/u);
+  layer(.005,.035,dark);
+  layer(.025,0,col);
+  for(const [i,j] of a){
+   if(has(i+1,j))box(i+1-line/2,j+(has(i,j-1)&&has(i+1,j-1)?0:.10),
+    line,1-(has(i,j-1)&&has(i+1,j-1)?0:.10)-(has(i,j+1)&&has(i+1,j+1)?0:.10),.025,dark);
+   if(has(i,j+1))box(i+(has(i-1,j)&&has(i-1,j+1)?0:.10),j+1-line/2,
+    1-(has(i-1,j)&&has(i-1,j+1)?0:.10)-(has(i+1,j)&&has(i+1,j+1)?0:.10),line,.025,dark);
+   c.save();c.translate(i+.5,j+.5);c.rotate(Math.PI/4);
+   box(-.15,-.15,.30,.30,.022,dark);c.restore();
+  }
+  c.restore();return;
  }
  layer(.003,.052,selected?'#fffbe6':'#031820');layer(.045,.055,col);layer(.045,.055,'#0006');layer(.045,-.015,col);
  for(let [i,j] of a){
@@ -371,7 +387,7 @@ function panel(p,i){
  for(let [x,y] of puzzle.board)box(bx+x*u+1,by+y*u+1,u-2,u-2,u*.095,'#f0dfb6','#fff5da',1);
  const ink=j=>inks[puzzle.pieces[j].id]||colors[j];
  p.pieces.forEach((t,j)=>{
-  if(drag?.j!==j)tile(t.cells,...origin(t,j,L),ink(j),false);
+  if(drag?.j!==j)tile(t.cells,...origin(t,j,L),ink(j),false,!t.pos);
  });
  if(drag){
   let pos=target(drag,L,p);

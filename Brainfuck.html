@@ -51,6 +51,12 @@ button>*,a>*{pointer-events:none}
 .key .mark{position:absolute;right:-4px;top:-9px;font-size:27px;border-radius:50%;color:#fff;background:#101526;width:42px;height:42px;display:grid;place-items:center;border:3px solid white}
 .station{flex-direction:column;gap:9px}
 .status{width:100%;display:flex;align-items:center;gap:12px;height:47px;font-size:27px;font-variant-numeric:tabular-nums}
+/* Freiraum zwischen den Plätzen bleibt auch für Berührungen inaktiv. */
+.brain .station>.status,.brain .station>.pad{width:clamp(352px,80%,548px)}
+.brain .pad{height:94px}
+.brain .key{font-size:45px;border-radius:19px}
+.wire .station:has(.buzz) .status,.wire .buzz{width:clamp(288px,62%,350px)}
+.wire .buzz{place-self:center;height:94px}
 .points{font-size:34px;min-width:1.1em}
 .feedback{white-space:nowrap;font-size:26px}
 .bar{flex:1;background:#ffffff20;height:14px;border-radius:10px;overflow:hidden}

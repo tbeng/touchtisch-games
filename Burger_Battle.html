@@ -48,6 +48,32 @@ button:disabled{cursor:default}
 .plate .stack{position:absolute;z-index:1;bottom:13%;height:88%;width:82%;overflow:visible}
 .stack .drop{animation:drop .13s ease-out}
 @keyframes drop{from{transform:translateY(-16px)}to{transform:translateY(0)}}
+.served{animation:present 1.25s ease-in-out;transform-origin:50% 90%}
+.served .stack{transform-origin:50% 100%;animation:hop 1.25s ease-in-out}
+.glove{position:absolute;width:60%;height:23%;left:9%;top:95%;opacity:0;animation:waiter 1.25s ease-in-out}
+.grin,.twinkles{opacity:0;animation:taDa 1.25s ease-out}
+.twinkles{animation-name:sparkle;transform-origin:0 -35px}
+.wink{animation:wink 1.25s linear;transform-origin:32px -39px}
+@keyframes present{
+ 0%,100%{transform:none}14%{transform:translateY(1%) scaleY(.97)}
+ 32%{transform:translateY(-11%) rotate(-4deg)}47%{transform:translateY(-9%) rotate(2deg)}
+ 72%{transform:translateY(-9%)}92%{transform:translateY(1%)}
+}
+@keyframes hop{
+ 0%,100%{transform:none}14%{transform:scale(1.09,.86)}
+ 32%{transform:translateY(-7%) scale(.88,.91)}46%{transform:scale(1,.83)}
+ 56%,74%{transform:scale(.94)}92%{transform:scale(1.04,.96)}
+}
+@keyframes waiter{
+ 0%,9%,100%{opacity:0;transform:translate(-38%,26%)}
+ 22%,83%{opacity:1;transform:none}
+}
+@keyframes taDa{0%,13%,96%,100%{opacity:0}20%,84%{opacity:1}}
+@keyframes sparkle{
+ 0%,18%{opacity:0;transform:scale(.6)}32%,63%{opacity:1;transform:scale(1)}
+ 88%,100%{opacity:0;transform:scale(1.12)}
+}
+@keyframes wink{0%,41%,71%,100%{transform:none}47%,64%{transform:rotate(-12deg) scaleY(.18)}}
 .controls{width:100%;display:flex;align-items:center;justify-content:space-evenly;font-size:2.8vh;font-variant-numeric:tabular-nums}
 .undo{width:34%;height:6vh;padding:1.1vh;border-width:.3vh;box-shadow:0 .35vh var(--ink)}
 .undo:disabled{opacity:.46}
@@ -67,7 +93,9 @@ button:disabled{cursor:default}
 .readout{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:2vh;background:var(--ink);padding:0 3vh;white-space:nowrap}
 .readout svg{width:11vh;height:10vh}
 .readout span{font-size:2.8vh;min-width:25vh;text-align:center;font-variant-numeric:tabular-nums}
-.readout b{color:var(--yellow);margin-left:1.3vh}
+.readout b{display:inline-block;min-width:13vh;color:var(--yellow);margin-left:1.3vh;font-size:4.4vh;vertical-align:middle}
+.readout.urgent b{color:#ff7970}
+.readout.running b:after{content:"";display:block;height:.48vh;background:currentColor;transform-origin:left;transform:scaleX(var(--remaining,1));border-radius:1vh}
 .solo .side:not(.north){height:69%;padding-bottom:2vh}
 .side .station:only-child{max-width:152vh}
 .side .station:only-child .tray{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
@@ -179,6 +207,13 @@ button:disabled{cursor:default}
  <path d="m-31-19-8-10m-1 18-13-5m84-3 8-10m1 18 13-5" stroke="#ffcf36" stroke-width="4"/>
 </g>
 <path id="spark" d="M0-23Q4-4 18 0Q4 4 0 23Q-4 4-18 0Q-4-4 0-23" fill="#fff4c9"/>
+<g id="waiter" stroke="#301622" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M4 41 56 14l14 24-25 13H4Z" fill="#301622"/>
+ <path d="M44 19 58 11 74 38 59 46Z" fill="#fff6d9"/>
+ <path d="M63 17Q65 8 80 4L102 3Q113 4 105 11L97 15 151 5Q164 4 158 13L123 32Q109 39 88 35L74 37Z" fill="white"/>
+ <path d="m115 20 31-10m-26 16 28-13" fill="none" stroke-width="2.6"/>
+ <circle cx="38" cy="34" r="3" fill="#ffce36" stroke="none"/>
+</g>
 <g id="cup" stroke="#301622" stroke-width="5" stroke-linejoin="round">
  <path d="M-39-40H-64Q-65 9-27 7M39-40H64Q65 9 27 7" stroke="#ffc323" stroke-width="12" fill="none"/>
  <path d="M-44-55H44Q42 7 9 15V37L31 43V54H-31V43L-9 37V15Q-42 7-44-55Z" fill="#ffc323"/>
@@ -258,7 +293,7 @@ const teams=['#48d6c4','#ffae4a','#80b9ff','#ff88bb'];
 const names={patty:'Patty',lettuce:'Salat',tomato:'Tomate',cheese:'Käse',onion:'Zwiebel',lid:'Deckel aufsetzen und abgeben'};
 const height={base:29,patty:34,lettuce:33,tomato:27,cheese:29,onion:30,lid:85};
 const fillings=Object.keys(names).filter(k=>k!=='lid');
-const LOOK=5000,REVIEW=4200;
+const LOOK=5000,BUILD=10000,REVIEW=4200;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let count=2,round=0,phase='menu',players=[],recipe=[],until=0,started=0,paused=null,frame=0,lastTick=-1;
 const drags=new Map();
@@ -370,12 +405,39 @@ function build(){
   }
   render(p);
  }
- started=performance.now();tick();
+ started=performance.now();until=started+BUILD;tick();
+}
+function serve(plate){
+ plate.classList.add('served');
+ plate.insertAdjacentHTML('beforeend',icon('waiter','0 0 165 54','glove'));
+ const lid=plate.querySelector('.stack > g:last-child');
+ lid.insertAdjacentHTML('beforeend',`
+  <g class="grin" stroke="#301622" stroke-width="4" stroke-linejoin="round">
+   <ellipse cx="-32" cy="-39" rx="12" ry="15" fill="white"/>
+   <g class="wink"><ellipse cx="32" cy="-39" rx="12" ry="15" fill="white"/>
+    <circle cx="30" cy="-38" r="5"/><circle cx="32" cy="-42" r="2.5" fill="white" stroke="none"/></g>
+   <circle cx="-30" cy="-38" r="5"/><circle cx="-28" cy="-42" r="2.5" fill="white" stroke="none"/>
+   <path d="M-18-35Q0-29 18-35Q0 5-18-35Z" fill="#301622"/>
+   <path d="M-8-20Q0-28 8-20Q0-11-8-20" stroke="none" fill="#ff6875"/>
+   <g fill="#ff5551" stroke="none"><ellipse cx="-53" cy="-25" rx="10" ry="5"/><ellipse cx="53" cy="-25" rx="10" ry="5"/></g>
+  </g>
+  <g class="twinkles" stroke="#301622" stroke-width="3" stroke-linejoin="round">
+   <use href="#spark" x="-112" y="-42"/><use href="#spark" x="108" y="-58"/>
+   <path fill="#ffdf31" d="m-85-93 5 10 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2zm196 63 5 10 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2z"/>
+  </g>`);
+ plate.addEventListener('animationend',e=>{
+  if(e.animationName!=='present')return;
+  plate.classList.remove('served');
+  plate.querySelectorAll('.glove,.grin,.twinkles').forEach(node=>node.remove());
+ });
 }
 function render(p,animate=false){
  const el=p.el,done=p.time!==null,review=phase==='review';
  el.querySelector('.score').innerHTML='Spieler '+(p.i+1)+hearts(p);
- el.querySelector('.plate').innerHTML=p.active?stack(p.items,done,animate):'';
+ // Bei der letzten Abgabe wechselt die Runde sofort zur Auflösung. Der Teller animiert dabei weiter.
+ const plate=el.querySelector('.plate');
+ if(!review)plate.innerHTML=p.active?stack(p.items,done,animate):'';
+ if(done&&!review&&!reducedMotion.matches)serve(plate);
  const controls=el.querySelector('.controls');
  if(p.active&&!done&&!review){
   controls.querySelector('button').disabled=!p.items.length;
@@ -396,15 +458,17 @@ function render(p,animate=false){
  }else{
   const result=p.loss?p.loss+' · −1 Leben':'Richtig!';
   controls.innerHTML='<span class="verdict">'+result+'</span>';
-  box.innerHTML='<small>Vorlage</small>'+stack(recipe,true)+'<small>'+seconds(p.time)+'</small>';
+  box.innerHTML='<small>Vorlage</small>'+stack(recipe,true)+'<small>'+(done?seconds(p.time):'Nicht fertig')+'</small>';
  }
 }
 function change(p,k){
- if(phase!=='build'||!p?.active||p.time!==null)return;
+ if(phase!=='build'||paused!==null||!p?.active||p.time!==null)return;
+ const now=performance.now();
+ if(now>=until){reviewRound();return}
  if(k==='undo'){if(!p.items.length)return;p.items.pop()}
  else if(k==='lid'){
   if(p.items.length!==recipe.length)return;
-  p.time=Math.max(0,performance.now()-started);
+  p.time=Math.max(0,now-started);
   clearDrags(p);
  }else{
   if(!fillings.includes(k)||p.items.length>=recipe.length)return;
@@ -416,18 +480,18 @@ function change(p,k){
 function score(active,target){
  for(const p of active){
   p.correct=p.items.length===target.length&&p.items.every((v,i)=>v===target[i]);
-  p.loss=p.correct?'':'Falsch';
-  if(p.correct)p.wins++;
+  p.loss=p.correct?'':p.items.length<target.length?'Zeit um':'Falsch';
+  if(p.correct)p.wins++;else p.lives--;
  }
- // Fehlversuche belegen gemeinsam den letzten Platz. Bei Zeitgleichheit gibt es keinen alleinigen Letzten.
- if(active.length>1&&active.every(p=>p.correct)){
-  const slow=Math.max(...active.map(p=>Math.round(p.time)));
-  const last=active.filter(p=>Math.round(p.time)===slow);
-  if(last.length===1)last[0].loss='Letzter';
- }
- for(const p of active)if(p.loss)p.lives--;
 }
 function reviewRound(){
+ if(phase!=='build')return;
+ // Bei Ablauf zählt der Belag. Wer nur noch den Deckel setzen müsste, wird automatisch serviert.
+ for(const p of players){
+  if(p.active&&p.time===null&&p.items.length===recipe.length){
+   p.time=BUILD;render(p,true);
+  }
+ }
  screen('review');
  score(players.filter(p=>p.active),recipe);
  players.forEach(p=>render(p));
@@ -444,6 +508,7 @@ function tick(){
  if(paused!==null)return;
  const now=performance.now(),left=until-now;
  if(phase==='memory'&&left<=0){build();return}
+ if(phase==='build'&&left<=0){reviewRound();return}
  if(phase==='review'&&left<=0){
   if(players.filter(p=>p.lives>0).length<(count===1?1:2))finish();else nextRound();
   return;
@@ -454,8 +519,12 @@ function tick(){
   const n=Math.ceil(left/1000);
   if(lastTick!==n){document.querySelectorAll('.dial b').forEach(el=>el.textContent=n);lastTick=n}
  }else if(phase==='build'||phase==='review'){
-  const review=phase==='review',n=review?Math.ceil(left/1000):Math.floor((now-started)/100);
+  const review=phase==='review',n=review?Math.ceil(left/1000):Math.ceil(left/100);
+  const display=$('.readout');
+  if(!review)display.style.setProperty('--remaining',left/BUILD);
   if(lastTick!==n){
+   display.classList.toggle('running',!review);
+   display.classList.toggle('urgent',!review&&left<=3000);
    const label=review?'Ergebnis':('Runde '+round);
    const time=review?n:(n/10).toFixed(1).replace('.',',');
    document.querySelectorAll('.readout span').forEach(el=>el.innerHTML=label+'<b>'+time+' s</b>');

@@ -32,14 +32,18 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
 #pause{position:absolute;bottom:2.6%;left:44%;width:12%;height:9%;min-height:44px}
 #tools{position:absolute;bottom:14.5%;left:0;right:0;display:flex;justify-content:center;gap:3vmin}
 #tools button{width:max(12vmin,44px);height:max(12vmin,44px)}
-#tools:has(.mode:not([hidden])){gap:2vmin}
-#tools .mode{width:20vmin;font-size:5.5vmin;font-weight:900}
-#normal{margin-right:15vmin}
-#tools .mode[aria-pressed="true"]{background:#b0fff0;color:#052638;box-shadow:0 .7vmin 0 #051e2c,inset 0 0 0 .55vmin #fff}
+#setup{position:absolute;bottom:14.5%;left:5%;right:5%;display:grid;gap:2.3vmin;color:white;text-align:center}
+#setup .label{display:inline-block;padding:.55vmin 2vmin;margin-bottom:1vmin;border-radius:3vmin;background:#052638f5;font-size:3.2vmin}
+#setup .choices{display:flex;gap:1.5vmin}
+#setup button{flex:1;min-width:0;height:max(12vmin,44px);border-radius:2.7vmin;align-content:center;gap:.55vmin;font-size:4.1vmin;font-weight:900}
+#setup small{font-size:3vmin;font-weight:650;font-variant-numeric:tabular-nums}
+#setup button[aria-pressed="true"]{background:#a0ffec;color:#052638;box-shadow:0 .7vmin 0 #051e2c,inset 0 0 0 .5vmin #fff}
+#setup button[aria-pressed="true"] small{color:#08434a}
+#modeLabel{display:block;font-size:2.5vmin;white-space:nowrap}
 #title,.hinweis,.ende{position:absolute;text-align:center;pointer-events:none}
-#title{left:0;right:0;top:22%;margin:0;font:italic 1000 16vmin/.85 "Arial Black",system-ui,sans-serif;letter-spacing:-.06em;transform:rotate(-6deg);text-shadow:0 1.2vmin #052638,0 2vmin 2.6vmin #052638aa;-webkit-text-stroke:1.3vmin #052638;paint-order:stroke fill}
+#title{left:0;right:0;top:12%;margin:0;font:italic 1000 13vmin/.85 "Arial Black",system-ui,sans-serif;letter-spacing:-.06em;transform:rotate(-6deg);text-shadow:0 1.2vmin #052638,0 2vmin 2.6vmin #052638aa;-webkit-text-stroke:1.3vmin #052638;paint-order:stroke fill}
 #title span{display:block;color:#ffda33}
-.hinweis{top:53%;left:50%;transform:translate(-50%,-50%);background:#052638ee;padding:1.8vmin 3.6vmin;border-radius:4vmin;white-space:nowrap;font-size:4.2vmin}
+.hinweis{top:34%;left:50%;transform:translate(-50%,-50%);background:#052638ee;padding:1.8vmin 3.6vmin;border-radius:4vmin;white-space:nowrap;font-size:4.2vmin}
 .paused .karte{filter:brightness(.53)}
 .paused .hinweis{font-size:9vmin;top:40%;background:none;text-shadow:0 .6vmin 1vmin #052638}
 .ende{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(transparent 10%,#06253bd9 37%,#06253bf2 66%,#06253be6);font-size:5vmin}
@@ -53,7 +57,15 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
 .games svg{width:1.22em;height:1.22em;fill:currentColor;stroke:none}
 .games:focus-visible{outline:3px solid white;outline-offset:3px}
 .games:active{background:#315278}
-.games{bottom:25%;left:3vmin}
+.games{bottom:calc(14.5% + 53vmin);left:4vmin;transform:translateY(50%)}
+#river:not(.paused) #tools{bottom:calc(14.5% + 53vmin);left:auto;right:4vmin;transform:translateY(50%);gap:2vmin}
+@media (min-aspect-ratio:4/5) and (max-aspect-ratio:5/4){
+  #title{top:14%;font-size:9vmin}
+  #river:not(.paused) .hinweis{display:none}
+  #setup{gap:1vmin}
+  #setup button{height:max(10vmin,44px)}
+  .games,#river:not(.paused) #tools{bottom:calc(14.5% + 46vmin)}
+}
 #home{position:absolute;z-index:2;bottom:14.5%;left:6%;width:max(9vmin,44px);height:max(9vmin,44px)}
 </style>
 </head>
@@ -177,7 +189,7 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
     <div class="anzeige">
       <div><small>Strecke</small><span data-distance>0 m</span></div>
       <div class="leben" role="img" aria-label="3 von 3 Leben"><span data-full>♥♥♥</span><span class="leer" data-empty></span></div>
-      <div class="best"><small>Rekord <span id="modeLabel">1×</span></small><span data-best>0 m</span></div>
+      <div class="best"><small>Rekord <span id="modeLabel"></span></small><span data-best>0 m</span></div>
     </div>
     <h1 id="title">RIVER<span>RUSH</span></h1>
     <div class="hinweis">Nach außen streichen</div>
@@ -195,9 +207,24 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
     <button id="home" type="button" aria-label="Hauptmenü" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg></button>
     <div id="tools">
       <button id="turn" type="button" aria-label="Tischseite wechseln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 0 1 15-4l2 2m0-5v5h-5M21 14a9 9 0 0 1-15 4l-2-2m0 5v-5h5"/></svg></button>
-      <button id="normal" class="mode" type="button" aria-label="Normale Strömung" aria-pressed="true">1×</button>
-      <button id="fast" class="mode" type="button" aria-label="Doppelte Strömung" aria-pressed="false">2×</button>
       <button id="full" type="button" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+    </div>
+    <div id="setup">
+      <div role="group" aria-labelledby="startLabel">
+        <div class="label" id="startLabel">Starttempo</div>
+        <div class="choices">
+          <button id="easy" type="button">Einfach<small></small></button>
+          <button id="normal" type="button">Mittel<small></small></button>
+          <button id="fast" type="button">Schwer<small></small></button>
+        </div>
+      </div>
+      <div role="group" aria-labelledby="riseLabel">
+        <div class="label" id="riseLabel">Beschleunigung · Tempo nach 60 s</div>
+        <div class="choices">
+          <button id="gentle" type="button">+ Sanft<small></small></button>
+          <button id="quick" type="button">++ Schnell<small></small></button>
+        </div>
+      </div>
     </div>
     <div class="ende" hidden>
       <strong>GAME OVER</strong>
@@ -216,39 +243,57 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
     const distanceText=q('[data-distance]'),bestText=q('[data-best]'),lives=q('.leben');
     const full=q('[data-full]'),empty=q('[data-empty]'),paddles=[q('.links'),q('.rechts')];
     const immunity=2,metresPerUnit=1/24;
-    const modes=[q('#normal'),q('#fast')];
-    // Der bisherige Rekord bleibt dem normalen Tempo zugeordnet.
-    const recordKeys=['river-rush.best-metres.v1','river-rush.best-metres.2x.v1'];
+    const setup=q('#setup'),modes=[q('#easy'),q('#normal'),q('#fast')],rates=[q('#gentle'),q('#quick')];
+    // Streckeneinheiten pro Sekunde. Die schnellen Varianten behalten die bisherigen Rekorde.
+    const levels=[
+      {name:'Einfach',start:36,gentle:72,keys:['easy.gentle','easy.quick']},
+      {name:'Mittel',start:68,gentle:134.4,keys:['medium.gentle','']},
+      {name:'Schwer',start:136,gentle:272,keys:['hard.gentle','2x']}
+    ];
+    const recordKeys=levels.flatMap(level=>level.keys.map(key=>'river-rush.best-metres.'+(key?key+'.':'')+'v1'));
+    const speedText=s=>(s*metresPerUnit).toFixed(1).replace('.',',')+' m/s';
     const metres=n=>n.toLocaleString('de-DE')+' m';
     const valid=n=>Number.isSafeInteger(n)&&n>0?n:0;
     function readBest(key){
       try{return valid(Number(localStorage.getItem(key)))}catch{return 0}
     }
     const records=recordKeys.map(readBest);
-    let mode=1,best=records[0],saved=best,lastSave=-Infinity;
+    let mode=1,rate=1;
+    const slot=()=>2*mode+rate;
+    let best=records[slot()],saved=best,lastSave=-Infinity;
     function saveBest(force=false){
       if(best<=saved||(!force&&performance.now()-lastSave<2000))return;
-      const key=recordKeys[mode-1];
+      const key=recordKeys[slot()];
       best=Math.max(best,readBest(key));
-      records[mode-1]=best;saved=best;lastSave=performance.now();
+      records[slot()]=best;saved=best;lastSave=performance.now();
       try{localStorage.setItem(key,String(best))}catch{}
     }
-    function selectMode(next){
-      if(started||next===mode)return;
-      releaseAll();saveBest(true);
-      mode=next;
-      best=Math.max(records[mode-1],readBest(recordKeys[mode-1]));
-      previousBest=saved=best;lastSave=-Infinity;
-      modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i+1===mode)));
-      q('#modeLabel').textContent=mode+'×';
-      paint();
+    function showOptions(){
+      modes.forEach((button,i)=>{
+        button.setAttribute('aria-pressed',String(i===mode));
+        button.querySelector('small').textContent=speedText(levels[i].start);
+      });
+      rates.forEach((button,i)=>{
+        button.setAttribute('aria-pressed',String(i===rate));
+        button.querySelector('small').textContent=speedText(speedAt(60,mode,i));
+      });
+      q('#modeLabel').textContent=levels[mode].name+' '+(rate?'++':'+');
     }
-    modes.forEach((button,i)=>button.addEventListener('click',()=>selectMode(i+1)));
+    function selectMode(next,nextRate){
+      if(started||(next===mode&&nextRate===rate))return;
+      releaseAll();saveBest(true);
+      mode=next;rate=nextRate;
+      best=Math.max(records[slot()],readBest(recordKeys[slot()]));
+      previousBest=saved=best;lastSave=-Infinity;
+      showOptions();paint();
+    }
+    modes.forEach((button,i)=>button.addEventListener('click',()=>selectMode(i,rate)));
+    rates.forEach((button,i)=>button.addEventListener('click',()=>selectMode(mode,i)));
     window.addEventListener('storage',e=>{
       const i=recordKeys.indexOf(e.key);if(i<0)return;
       const n=valid(Number(e.newValue));
       records[i]=Math.max(records[i],n);
-      if(i===mode-1&&n>best){best=n;bestText.textContent=metres(best);if(!started)previousBest=best}
+      if(i===slot()&&n>best){best=n;bestText.textContent=metres(best);if(!started)previousBest=best}
     });
     window.addEventListener('pagehide',()=>saveBest(true));
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -256,6 +301,7 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
     const deg=180/Math.PI,sections=new Map(),length=1000;
     const hull=[[-47,7],[-33,13],[-16,17],[0,18],[16,16],[32,12],[47,7]];
     let ahead=1,frame=0,now=0,visible=true,paused=false,started=false,over=false;
+    let viewHeight=1000,viewProgress=-1;
     let protectedUntil=0,distance=0,previousBest=best;
     let time,x,y,a,v,w,slide,water,lastL,lastR,hits,impact,wallTime;
     const pullAngle=new Map();
@@ -334,10 +380,15 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
       for(const [i,b] of sections)if(i<n-1||i>n+ahead){b.g.remove();sections.delete(i)}
       for(let i=n-1;i<=n+ahead;i++)if(!sections.has(i))section(i);
     }
-    // Nach einer Minute dreifaches Tempo, danach sanft weiter bis maximal vierfach.
-    function current(){return time<=60?1+time/30:4-Math.exp(-(time-60)/30)}
-    const baseDrift=68,forwardShare=.25;
-    function riverSpeed(){return baseDrift*mode*current()}
+    // Bis zur ersten Minute linear, danach mit stetig abnehmender Beschleunigung.
+    function factor(t,index,quick){
+      const level=levels[index],gain=quick?2:level.gentle/level.start-1;
+      return 1+gain*(t<=60?t/60:1.5-.5*Math.exp(-(t-60)/30));
+    }
+    function speedAt(t,index,quick){return levels[index].start*factor(t,index,quick)}
+    function current(){return factor(time,mode,rate)}
+    const forwardShare=.25;
+    function riverSpeed(){return speedAt(time,mode,rate)}
     function bump(side,bx,by,nx=-1,ny=0){
       if(wreck)return;
       impact={t:time,x:bx,y:by};v*=.36;
@@ -499,6 +550,14 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
       });
     }
     function paint(){
+      // Beim ersten Schlag gleitet die Ansicht in die Spielposition.
+      const progress=started?(reduced.matches?1:ease(ramp(time,0,.42))):0;
+      if(progress!==viewProgress){
+        const menu=.145*viewHeight+540*(viewHeight<=675 ? .46 : .53);
+        const behind=menu+(Math.max(175,.26*viewHeight)-menu)*progress;
+        map.setAttribute('viewBox','0 '+(740+behind-viewHeight)+' 540 '+viewHeight);
+        viewProgress=progress;
+      }
       const camera=wreck?.origin??x,elapsed=wreck?.t??0;
       const drift=ease(ramp(elapsed,breakAt,2.15));
       const towardMiddle=clamp(270-y,-43,43)*drift;
@@ -543,7 +602,7 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
       cancelAnimationFrame(frame);frame=0;now=performance.now();
       title.hidden=started;
       tools.hidden=started&&!paused;
-      for(const button of modes)button.hidden=started;
+      setup.hidden=started;
       home.hidden=!started;
       q('.games').hidden=started;
       pause.hidden=!started||over||!!wreck;
@@ -583,11 +642,10 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
     // Der Fluss behält seine Breite. Längere Tische zeigen mehr von der Strecke.
     function layout(){
       releaseAll();
-      const height=540*Math.max(innerWidth,innerHeight)/Math.min(innerWidth,innerHeight);
-      const behind=Math.max(175,.26*height);
-      map.setAttribute('viewBox','0 '+(740+behind-height)+' 540 '+height);
-      ahead=Math.max(1,Math.ceil((height-behind+125)/length));
-      terrain();
+      viewHeight=540*Math.max(innerWidth,innerHeight)/Math.min(innerWidth,innerHeight);
+      viewProgress=-1;
+      ahead=Math.max(1,Math.ceil((.74*viewHeight+125)/length));
+      terrain();paint();
     }
     function togglePause(){
       if(!started||over||wreck)return;
@@ -689,6 +747,7 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
       if(!visible&&started&&!over&&!wreck)paused=true;
       sync();
     });
+    showOptions();
     reset();layout();
   })();
 </script>

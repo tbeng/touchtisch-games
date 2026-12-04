@@ -31,8 +31,11 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
 .rechts{right:6%;--color:#ff739d;--out:to right}
 #pause{position:absolute;bottom:2.6%;left:44%;width:12%;height:9%;min-height:44px}
 #tools{position:absolute;bottom:14.5%;left:0;right:0;display:flex;justify-content:center;gap:3vmin}
-#tools:has(#home[hidden]){gap:32vmin}
 #tools button{width:max(12vmin,44px);height:max(12vmin,44px)}
+#tools:has(#home[hidden]){gap:2vmin}
+#tools .mode{width:20vmin;font-size:5.5vmin;font-weight:900}
+#normal{margin-right:15vmin}
+#tools .mode[aria-pressed="true"]{background:#b0fff0;color:#052638;box-shadow:0 .7vmin 0 #051e2c,inset 0 0 0 .55vmin #fff}
 #title,.hinweis,.ende{position:absolute;text-align:center;pointer-events:none}
 #title{left:0;right:0;top:22%;margin:0;font:italic 1000 16vmin/.85 "Arial Black",system-ui,sans-serif;letter-spacing:-.06em;transform:rotate(-6deg);text-shadow:0 1.2vmin #052638,0 2vmin 2.6vmin #052638aa;-webkit-text-stroke:1.3vmin #052638;paint-order:stroke fill}
 #title span{display:block;color:#ffda33}
@@ -165,7 +168,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     <div class="anzeige">
       <div><small>Strecke</small><span data-distance>0 m</span></div>
       <div class="leben" role="img" aria-label="3 von 3 Leben"><span data-full>♥♥♥</span><span class="leer" data-empty></span></div>
-      <div class="best"><small>Rekord</small><span data-best>0 m</span></div>
+      <div class="best"><small>Rekord <span id="modeLabel">1×</span></small><span data-best>0 m</span></div>
     </div>
     <h1 id="title">RIVER<span>RUSH</span></h1>
     <div class="hinweis">Nach außen streichen</div>
@@ -182,6 +185,8 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     <div id="tools">
       <button id="home" type="button" aria-label="Zum Start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg></button>
       <button id="turn" type="button" aria-label="Tischseite wechseln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 0 1 15-4l2 2m0-5v5h-5M21 14a9 9 0 0 1-15 4l-2-2m0 5v-5h5"/></svg></button>
+      <button id="normal" class="mode" type="button" aria-label="Normale Strömung" aria-pressed="true">1×</button>
+      <button id="fast" class="mode" type="button" aria-label="Doppelte Strömung" aria-pressed="false">2×</button>
       <button id="full" type="button" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
     </div>
     <div class="ende" hidden>
@@ -200,24 +205,41 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     const hint=q('.hinweis'),end=q('.ende'),home=q('#home'),tools=q('#tools'),title=q('#title'),map=q('.karte');
     const distanceText=q('[data-distance]'),bestText=q('[data-best]'),lives=q('.leben');
     const full=q('[data-full]'),empty=q('[data-empty]'),paddles=[q('.links'),q('.rechts')];
-    const immunity=2,recordKey='river-rush.best-metres.v1',metresPerUnit=1/24;
+    const immunity=2,metresPerUnit=1/24;
+    const modes=[q('#normal'),q('#fast')];
+    // Der bisherige Rekord bleibt dem normalen Tempo zugeordnet.
+    const recordKeys=['river-rush.best-metres.v1','river-rush.best-metres.2x.v1'];
     const metres=n=>n.toLocaleString('de-DE')+' m';
     const valid=n=>Number.isSafeInteger(n)&&n>0?n:0;
-    let best=0,saved=0,lastSave=-Infinity;
-    try{best=Math.max(best,valid(Number(localStorage.getItem(recordKey))))}catch{}
+    function readBest(key){
+      try{return valid(Number(localStorage.getItem(key)))}catch{return 0}
+    }
+    const records=recordKeys.map(readBest);
+    let mode=1,best=records[0],saved=best,lastSave=-Infinity;
     function saveBest(force=false){
       if(best<=saved||(!force&&performance.now()-lastSave<2000))return;
-      saved=best;lastSave=performance.now();
-      try{
-        best=Math.max(best,valid(Number(localStorage.getItem(recordKey))));
-        localStorage.setItem(recordKey,String(best));
-      }catch{}
+      const key=recordKeys[mode-1];
+      best=Math.max(best,readBest(key));
+      records[mode-1]=best;saved=best;lastSave=performance.now();
+      try{localStorage.setItem(key,String(best))}catch{}
     }
-    function mergeBest(value){
-      const n=valid(value);
-      if(n>best){best=n;bestText.textContent=metres(best);if(!started)previousBest=best}
+    function selectMode(next){
+      if(started||next===mode)return;
+      releaseAll();saveBest(true);
+      mode=next;
+      best=Math.max(records[mode-1],readBest(recordKeys[mode-1]));
+      previousBest=saved=best;lastSave=-Infinity;
+      modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i+1===mode)));
+      q('#modeLabel').textContent=mode+'×';
+      paint();
     }
-    window.addEventListener('storage',e=>{if(e.key===recordKey)mergeBest(Number(e.newValue))});
+    modes.forEach((button,i)=>button.addEventListener('click',()=>selectMode(i+1)));
+    window.addEventListener('storage',e=>{
+      const i=recordKeys.indexOf(e.key);if(i<0)return;
+      const n=valid(Number(e.newValue));
+      records[i]=Math.max(records[i],n);
+      if(i===mode-1&&n>best){best=n;bestText.textContent=metres(best);if(!started)previousBest=best}
+    });
     window.addEventListener('pagehide',()=>saveBest(true));
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
@@ -305,7 +327,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     // Nach einer Minute dreifaches Tempo, danach sanft weiter bis maximal vierfach.
     function current(){return time<=60?1+time/30:4-Math.exp(-(time-60)/30)}
     const baseDrift=68,forwardShare=.25;
-    function riverSpeed(){return baseDrift*current()}
+    function riverSpeed(){return baseDrift*mode*current()}
     function bump(side,bx,by,nx=-1,ny=0){
       if(wreck)return;
       impact={t:time,x:bx,y:by};v*=.36;
@@ -511,6 +533,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       cancelAnimationFrame(frame);frame=0;now=performance.now();
       title.hidden=started;
       tools.hidden=started&&!paused;
+      for(const button of modes)button.hidden=started;
       home.hidden=!paused;
       pause.hidden=!started||over||!!wreck;
       pause.setAttribute('aria-label',paused?'Weiter':'Pause');

@@ -1,0 +1,10 @@
+# Lokale Vergleichsstände und das aus den drei HTML-Dateien gepackte ZIP
+/Vergleich/
+/Touchtisch_Partyspiele.zip
+
+# Lokale Werkzeuge
+node_modules/
+.env
+.env.*
+Thumbs.db
+.DS_Store

@@ -1,0 +1,44 @@
+Frost Rally – Alpenring
+=======================
+
+Die HTML-Datei enthält alles für ein Offline-Rennen. Ein Platz pro Tischkante,
+ein bis vier Spieler, drei Runden. Gas halten, zum Bremsen loslassen. Auf dem
+Gasfeld stehen die Fahrzeugnummer und die eigene Runde. Die Karte füllt den
+Tisch. Das Seitenverhältnis verändert nur die Darstellung der Strecke.
+
+Physik und Herkunft
+-------------------
+OpenSlotCars von Isidoro Ghezzi, MIT, Stand f4fdfe3db68a574cab4c123b8da8e321b8510f14
+https://github.com/isghe/openslotcars/tree/f4fdfe3db68a574cab4c123b8da8e321b8510f14
+Originalmodul, Lizenz und zugehörige Tests liegen unter openslotcars. Der Build
+entfernt nur die export-Schlüsselwörter und bettet die Lizenz in die HTML ein.
+
+Das Modul berechnet Antrieb, Motorbremse, Widerstände, Heckbewegung um den
+Leitstift und Geschwindigkeitsverlust durch Rutschen. Beim Abflug übernimmt
+die eigene Simulation. Die Standardparameter sind Schätzwerte für 1:32. Keine Messkalibrierung
+auf ein bestimmtes Fahrzeug oder eine bestimmte Carrera-Schiene.
+
+Eigene Ergänzungen in slot-model.js und Frost_Rally.js
+-----------------------------------------------------
+Ebene Strecke aus Geraden und 18 tangential anschließenden Kreisbögen.
+Ein Farbpunkt markiert Autos unter der Brücke. Steigung, Fahrzeugkontakte
+und Kollisionen mit Dekoration werden nicht simuliert. Die Autos sind für
+bessere Sichtbarkeit vergrößert. Jede Spur misst 37,460852 m. Die Innenradien
+unterscheiden sich, daher rotiert die Spurzuordnung bei der Revanche.
+480 Rechenschritte pro simulierter Sekunde. Spannungsanstieg mit 65 ms
+Zeitkonstante. Beim Abflug behält der Schwerpunkt seine Geschwindigkeit
+und das Auto seinen Drehimpuls. Seitliches Rutschen und Drehung werden
+gedämpft. Zwei abgerundete Fahrzeugenden stoßen an Leitplanken und Tischrand.
+Außermittige Treffer ändern die Drehung. Reifenspuren zeigen den Rutschweg.
+Nach 1,95 s kehrt das Auto an die Abflugstelle zurück. Die Uhr läuft weiter.
+Während des Rutschens bleibt die gewertete Strecke unverändert.
+
+Prüfung und Build mit Node.js aus dem Projektordner
+--------------------------------------------------
+node --test spielquellen/openslotcars/test/physics.test.js
+node spielquellen/slot-check.cjs
+node spielquellen/build.cjs
+
+Der Vergleichstest nutzt test-driver.js, um alle 50 ms über Gas und Bremse
+zu entscheiden. Diese Berechnung gehört nur zum Test. Die Zeiten stammen
+aus der Simulation.

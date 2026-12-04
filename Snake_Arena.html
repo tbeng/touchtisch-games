@@ -98,18 +98,46 @@ function steer(p,d){
  const last=p.queue.at(-1)??p.dir;
  if((last+d)%2===1)p.queue.push(d);
 }
-function advance(g){
- if(g.done)return [];
- const moves=[],occupied=new Set(),arrivals=new Map(),events=[];
- // Everyone commits to the same tick. Only a tail that moves frees its cell.
- for(const p of g.players)if(p.alive){
-  p.dir=p.queue.shift()??p.dir;
-  const head=nextCell(p.body[0],p.dir),k=key(...head),eat=g.food.has(k);
-  moves.push({p,head,k,eat});arrivals.set(k,(arrivals.get(k)||0)+1);
-  for(let i=0;i<p.body.length-(eat?0:1);i++)occupied.add(key(...p.body[i]));
+function planMoves(g,random){
+ const occupied=new Map(),live=g.players.filter(p=>p.alive);
+ // A tail vacates its cell unless its owner eats on this tick.
+ for(const p of live)for(const cell of p.body.slice(0,-1))occupied.set(key(...cell),p);
+ const choices=live.map(p=>{
+  const wanted=p.queue.shift()??p.dir;
+  function move(dir){
+   const head=nextCell(p.body[0],dir),k=key(...head);
+   return {p,dir,head,k,eat:g.food.has(k),auto:dir!==wanted};
+  }
+  const blocked=m=>!inside(g,m.head)||occupied.get(m.k)===p;
+  const requested=move(wanted);
+  // A deliberate move into another snake is still a collision.
+  if(!blocked(requested))return [requested];
+  const exits=[p.dir,(p.dir+1)%4,(p.dir+3)%4].map(move).filter(m=>!blocked(m));
+  return exits.length?exits:[requested];
+ });
+ // Compare simultaneous escapes, including moving heads and growing tails.
+ // At most two alternatives per snake, so at most 16 combinations on this table.
+ let combinations=[[]];
+ for(const options of choices)combinations=combinations.flatMap(row=>options.map(m=>[...row,m]));
+ let best=-1,plans=[];
+ for(const row of combinations){
+  const tails=new Set(row.filter(m=>m.eat).map(m=>key(...m.p.body.at(-1))));
+  const moves=row.map(m=>({...m,crash:!inside(g,m.head)||occupied.has(m.k)||tails.has(m.k)||
+   row.some(other=>other!==m&&other.k===m.k)}));
+  const saved=moves.filter(m=>m.auto&&!m.crash).length;
+  if(saved>best){plans=[];best=saved}
+  if(saved===best)plans.push(moves);
  }
- for(const {p,head,k,eat} of moves){
-  if(!inside(g,head)||occupied.has(k)||arrivals.get(k)>1){
+ return plans.length===1?plans[0]:plans[Math.floor(random()*plans.length)];
+}
+function advance(g,random=Math.random){
+ if(g.done)return [];
+ const events=[];
+ for(const {p,dir,head,k,eat,crash} of planMoves(g,random)){
+  p.dir=dir;
+  // An automatic turn can make the second buffered input a reversal.
+  if(p.queue.length&&p.queue[0]%2===dir%2)p.queue.shift();
+  if(crash){
    p.alive=false;p.queue.length=0;
    events.push({type:'crash',id:p.id,cell:p.body[0]});continue;
   }

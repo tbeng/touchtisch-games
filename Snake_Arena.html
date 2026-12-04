@@ -46,6 +46,10 @@ svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-lin
 .pad button:nth-child(4){left:34%;top:0}
 .pad button.next{background:var(--team);color:var(--ink)}
 .out{font-size:calc(32 * var(--u));font-weight:900;letter-spacing:.09em}
+/* Only the buttons covering a snake fade. Their touch targets stay put. */
+.playing :is(.pad button,.tool,.out){opacity:.9;transition:opacity 100ms}
+.playing .out{background:#071529;border-radius:.4em;padding:.22em .48em}
+.playing :is(.pad button,.tool,.out).overlap{opacity:.28;transition:none}
 </style>
 </head>
 <body>
@@ -74,15 +78,19 @@ function refill(g){
  if(need<=0)return;
  const used=new Set(g.food);
  for(const p of g.players)if(p.alive)for(const cell of p.body)used.add(key(...cell));
- const free=[];
- for(let y=0;y<g.rows;y++)for(let x=0;x<g.cols;x++)if(!used.has(key(x,y)))free.push(key(x,y));
- for(let i=0;i<need&&free.length;i++){
-  const j=Math.floor(Math.random()*free.length);
-  g.food.add(free[j]);free[j]=free[free.length-1];free.pop();
+ const free=[],covered=[];
+ for(let y=0;y<g.rows;y++)for(let x=0;x<g.cols;x++){
+  const k=key(x,y);
+  if(!used.has(k))(g.overlays?.has(k)?covered:free).push(k);
+ }
+ // Keep apples in sight. The last cells under a button are still playable.
+ for(let i=0;i<need&&(free.length||covered.length);i++){
+  const pool=free.length?free:covered,j=Math.floor(Math.random()*pool.length);
+  g.food.add(pool[j]);pool[j]=pool[pool.length-1];pool.pop();
  }
 }
 function arena(ids,cols,rows){
- const x=Math.floor(cols*.34),y=Math.floor(rows*.34);
+ const x=Math.floor(cols*.21),y=Math.floor(rows*.21);
  const starts=[[4,y,0],[cols-5,rows-1-y,2],[cols-1-x,4,1],[x,rows-5,3]];
  const g={cols,rows,players:[],food:new Set(),done:false,winner:null};
  for(const id of ids){
@@ -91,7 +99,7 @@ function arena(ids,cols,rows){
   g.players.push({id,dir,body,queue:[],score:0,alive:true,tail:null});
   g.food.add(key(...nextCell(head,dir,3)));
  }
- refill(g);return g;
+ return g;
 }
 function steer(p,d){
  if(!p?.alive||p.queue.length>=2)return;
@@ -192,6 +200,7 @@ const seats=teams.map((team,id)=>{
 const player=id=>game?.players.find(p=>p.id===id);
 const active=()=>phase==='play'||phase==='count';
 function ui(){
+ document.body.classList.toggle('playing',active());
  for(const group of pickers)group.hidden=phase!=='lobby';
  $('home').hidden=phase==='lobby'&&!roster.size;$('pause').hidden=!active();
  seats.forEach(({el,action,leave,pad,out},id)=>{
@@ -203,7 +212,7 @@ function ui(){
   action.innerHTML=label==='+'?svg('M12 3v18M3 12h18'):label;
   action.setAttribute('aria-label',team.name+' '+(label==='+'?'mitspielen':label));
  });
- lights();draw();
+ mapOverlays();lights();draw();
 }
 function lights(){
  seats.forEach(({arrows},id)=>{
@@ -222,12 +231,13 @@ function act(id,e){
  }else if(phase==='lobby'||(phase==='over'&&performance.now()>=lock))start();
  else if(phase==='pause')resume();
 }
-function home(){touches.clear();roster.clear();game=null;phase='lobby';fx=[];autoFull=null;resize();ui()}
+function home(){touches.clear();roster.clear();game=null;phase='lobby';fx=[];autoFull=null;resize()}
 function start(){
  if(!roster.size)return;
  touches.clear();fx=[];elapsed=age=0;countdown=3000;last=performance.now();
- game=arena([...roster],Math.max(24,Math.round(18*(W-364*U)/(H-364*U))),18);
- phase='count';resize();ui();awake();tone(430);
+ const rows=24,cols=Math.max(24,Math.round(rows*(W-24*U)/(H-24*U)));
+ game=arena([...roster],cols,rows);
+ phase='count';resize();refill(game);updateOverlaps();draw();awake();tone(430);
 }
 function pause(){if(active()){beforePause=phase;phase='pause';touches.clear();ui()}}
 function resume(){if(phase==='pause'){last=performance.now();phase=beforePause;ui();awake()}}
@@ -246,7 +256,8 @@ function tick(){
   }
   if(game.winner!==null)tone(520,.36,1040);
  }
- if(events.some(e=>e.type==='crash')||game.done)ui();else lights();
+ if(events.some(e=>e.type==='crash')||game.done)ui();
+ else{updateOverlaps();lights()}
 }
 function update(dt){
  if(phase==='pause'||phase==='lobby')return;
@@ -493,7 +504,7 @@ function leaves(x,y,s,a,shade){
   }
  });
 }
-function backdrop(){
+function menuBackground(){
  box(0,0,W,H,'#0a1327');
  const s=42*U;
  for(let y=0;y<H;y+=s)for(let x=0;x<W;x+=s){
@@ -524,7 +535,11 @@ function backdrop(){
    for(const side of [-1,1])for(let j=1;j<=3;j++)box(side*(half+13*j)-3,edge,6,4,t.color);
   });
  });
- if(!game){preview();return}
+ preview();
+}
+function backdrop(){
+ if(!game){menuBackground();return}
+ box(0,0,W,H,'#080e1e');
  const {x,y,s:b}=board,w=game.cols*b,h=game.rows*b;
  rect(x-9*U,y-9*U,w+18*U,h+18*U,10*U,'#070e20','#486585',3*U);
  box(x,y,w,h,'#101d33');
@@ -533,6 +548,7 @@ function backdrop(){
  }
  for(let i=0;i<4;i++){
   const col=teams[i].color,vertical=i<2;
+  halo(...positions[i],260*U,col+'13');
   if(vertical)box(i===0?x-10*U:x+w+6*U,y+h*.32,4*U,h*.36,col);
   else box(x+w*.36,i===2?y-10*U:y+h+6*U,w*.28,4*U,col);
  }
@@ -544,12 +560,53 @@ function resize(){
  positions=[[91*U,H/2],[W-91*U,H/2],[W/2,91*U],[W/2,H-91*U]];
  positions.forEach(([x,y],i)=>{const el=seats[i].el;el.style.left=x/S+'px';el.style.top=y/S+'px'});
  if(game){
-  const s=Math.min((W-364*U)/game.cols,(H-364*U)/game.rows);
+  const s=Math.min((W-24*U)/game.cols,(H-24*U)/game.rows);
   board={s,x:(W-s*game.cols)/2,y:(H-s*game.rows)/2};
  }
- c=back.getContext('2d',{alpha:false});backdrop();c=ctx;draw();
+ c=back.getContext('2d',{alpha:false});backdrop();c=ctx;ui();
 }
 function center([x,y]){return [board.x+(x+.5)*board.s,board.y+(y+.5)*board.s]}
+const scoreOffset=id=>id<2?204:292;
+const faded=new Set();
+function mapOverlays(){
+ // Measure after layout changes only. Each cell can touch several controls.
+ for(const el of faded)el.classList?.remove('overlap');
+ faded.clear();
+ if(!active())return;
+ const cells=game.overlays=new Map(),{s,x,y}=board;
+ function cover(target,left,top,right,bottom){
+  const firstX=Math.max(0,Math.floor((left-x)/s)),lastX=Math.min(game.cols-1,Math.floor((right-x)/s));
+  const firstY=Math.max(0,Math.floor((top-y)/s)),lastY=Math.min(game.rows-1,Math.floor((bottom-y)/s));
+  for(let j=firstY;j<=lastY;j++)for(let i=firstX;i<=lastX;i++){
+   const k=key(i,j);
+   if(!cells.has(k))cells.set(k,[]);
+   cells.get(k).push(target);
+  }
+ }
+ for(const el of document.querySelectorAll('.pad button,.tool,.out')){
+  const r=el.getBoundingClientRect();
+  if(r.width&&r.height)cover(el,r.left*S,r.top*S,r.right*S,r.bottom*S);
+ }
+ for(const p of game.players){
+  const [a,b]=positions[p.id],d=teams[p.id].turn,offset=scoreOffset(p.id)*U;
+  const cx=a-dx[d]*offset,cy=b-dy[d]*offset;
+  const w=(p.id<2?33:65)*U,h=(p.id<2?65:33)*U;
+  cover(p,cx-w,cy-h,cx+w,cy+h);
+ }
+ updateOverlaps();
+}
+function updateOverlaps(){
+ const next=new Set();
+ function mark(k){for(const target of game.overlays.get(k)||[])next.add(target)}
+ for(const p of game.players)if(p.alive){
+  for(const cell of p.body)mark(key(...cell));
+  if(p.tail)mark(key(...p.tail));
+ }
+ for(const k of game.food)mark(k);
+ for(const target of faded)if(!next.has(target))target.classList?.remove('overlap');
+ faded.clear();
+ for(const target of next){target.classList?.add('overlap');faded.add(target)}
+}
 function paintSnake(p){
  const fade=p.alive?1:Math.max(phase==='over'&&game.players.length===1?.24:0,.7*(1-(age-p.crashedAt)/320));
  if(!fade)return;
@@ -567,8 +624,11 @@ function paintSnake(p){
 function paintScore(p){
  const [x,y]=positions[p.id],team=teams[p.id];
  local(x,y,team.turn*pi/2,U,()=>{
-  const a=p.id<2?204:292;
+  const a=scoreOffset(p.id);
+  c.globalAlpha=faded.has(p)?.22:1;
+  rect(-a-56,-29,116,58,17,'#081427ed',team.color+'ad',2);
   apple(-a-17,0,38);text(p.score,-a+28,2,40,team.color,53);
+  c.globalAlpha=1;
   if(phase==='over'&&game.winner===p.id)text('SIEG',a,1,35,team.color);
   else if(phase==='count')text(Math.ceil(countdown/1000),a,1,46,team.color);
   else if(phase==='over'&&!p.alive)text('AUS',a,1,29,team.color);
@@ -601,8 +661,9 @@ function draw(){
   text(roster.size?roster.size+' AM START':'1–4 SPIELER',W/2,H/2+143*s,25*s,'#cfdef5');
   return;
  }
+ for(const p of game.players)paintScore(p);
  for(const k of game.food)apple(...center(k.split(',').map(Number)),board.s*.9);
- for(const p of game.players){paintSnake(p);paintScore(p)}
+ for(const p of game.players)paintSnake(p);
  effects();
  if(phase==='count'){
   local(W/2,H/2,0,U,()=>{

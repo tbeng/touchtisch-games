@@ -65,7 +65,7 @@ function line(x,y,X,Y,col,w){c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.lineWid
 function at(side,k){
  // A half turn maps every position to the same reach and handedness across the table.
  // The farthest target is just under one fifth of the table length away.
- const x=W*(.043+.078*row(k)),y=H*(.20+.20*column(k));
+ const x=W*(.043+.078*row(k)),y=H*(.17+.22*column(k));
  return side?{x:W-x,y:H-y}:{x,y};
 }
 function local(side,k,fn){

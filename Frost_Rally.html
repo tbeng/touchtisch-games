@@ -16,22 +16,40 @@ button:focus-visible{outline:3px solid white;outline-offset:4px}
 .tool svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #home{left:calc(50% - min(18.5vh,14vw))}
 #pause{left:calc(50% + min(18.5vh,14vw))}
-.laps{position:fixed;top:79%;left:50%;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(3,1fr);gap:.5vh;width:min(30vh,21vw);padding:.8vh;border:1px solid #b58178;border-radius:2vh;background:#101422fa;box-shadow:0 .5vh 0 #180d17ab;color:#ffdfc1;text-align:center;font:800 min(1.9vh,1.4vw) Arial,sans-serif;letter-spacing:.15em}
-.laps.north{top:21%;transform:translate(-50%,-50%) rotate(180deg)}
+.laps,.tracks{position:fixed;top:92.7%;transform:translate(-50%,-50%);display:grid;gap:.5vh;padding:.75vh;border:1px solid #b58178;border-radius:2vh;background:#101422fa;box-shadow:0 .5vh 0 #180d17ab;color:#ffdfc1;text-align:center;font:800 min(1.8vh,1.4vw) Arial,sans-serif;letter-spacing:.15em}
+.laps{left:75%;width:min(30vh,22vw);grid-template-columns:repeat(3,1fr)}
+.tracks{left:25%;width:min(39vh,25vw);height:10.7vh;grid-template-columns:23% 1fr 23%;align-items:stretch}
+.north{top:7.3%;transform:translate(-50%,-50%) rotate(180deg)}
+.laps.north{left:25%}
+.tracks.north{left:75%}
+.tracks button{border-radius:1.2vh;background:#303443;display:grid;place-items:center;padding:0}
+.tracks button:active{background:#72503a}
+.tracks button::after{content:"";width:1.7vh;height:1.7vh;border:solid #ffcc60;border-width:.45vh .45vh 0 0;transform:translateX(20%) rotate(-135deg)}
+.tracks button:last-child::after{transform:translateX(-20%) rotate(45deg)}
+.tracks div{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.5vh;letter-spacing:.06em}
+.tracks strong{font-size:min(3.1vh,1.87vw);letter-spacing:0;color:#fff}
+.tracks small{font-size:min(1.65vh,1.18vw);text-transform:uppercase;color:#ffcc60}
 .laps span{grid-column:1/-1}
 .laps button{height:6.7vh;padding:0;border-radius:1.2vh;background:#303443;font-size:min(3.7vh,2.6vw)}
 .laps button[aria-pressed=true]{color:#191525;background:#ffcc60;box-shadow:inset 0 0 0 2px #fff0c6}
 button[aria-label="Hauptmenü"]{border-radius:50%;background:#14203a;color:white;border:2px solid #a7bfda}
 button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
-.games{position:absolute;z-index:4;bottom:2vmin;left:2vmin;display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:2.85em;padding:0 .85em;border:2px solid #a7bfda;border-radius:2em;background:#14203a;color:white;text-decoration:none;white-space:nowrap;font:700 clamp(15px,2.55vmin,64px)/1 Arial,sans-serif;box-shadow:0 .15em .35em #0005;pointer-events:auto}
-.games+.games{inset:2vmin 2vmin auto auto;transform:rotate(180deg)}
-.games svg{width:1.22em;height:1.22em;fill:currentColor;stroke:none}
+.games{position:absolute;z-index:4;bottom:3.4vh;left:1.4vh;display:grid;place-items:center;width:7.8vh;height:7.8vh;border:2px solid #a7bfda;border-radius:50%;background:#14203a;color:white;font-size:0;text-decoration:none}
+.games+.games{inset:3.4vh 1.4vh auto auto;transform:rotate(180deg)}
+.games svg{width:3.6vh;height:3.6vh;fill:currentColor}
 .games:focus-visible{outline:3px solid white;outline-offset:3px}
 .games:active{background:#315278}
+@media(max-aspect-ratio: 17/10){
+ .tracks{width:23vw}
+ .tracks.south{left:21%}
+ .tracks.north{left:79%}
+}
 </style>
 </head>
 <body>
 <canvas aria-label="FROST RALLY"></canvas>
+<div class="tracks north" role="group" aria-label="Strecke oben"></div>
+<div class="tracks south" role="group" aria-label="Strecke unten"></div>
 <div class="laps north" role="group" aria-label="Runden oben"><span>RUNDEN</span></div>
 <div class="laps south" role="group" aria-label="Runden unten"><span>RUNDEN</span></div>
 <nav id="games" aria-label="Spieleauswahl"><a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a>
@@ -154,7 +172,7 @@ function seatUI(s){
    if(phase==='pause')seatButton(s,'WEITER  ▶',resume);
    else if(phase==='over'){
     const win=results.length===1&&results[0]===i;
-    seatButton(s,win?'★  SIEG  ·  REVANCHE':'REVANCHE',()=>{if(clock>=waitUntil)start()});
+    seatButton(s,(win?'★ ':G.place(p)+'.  ')+'REVANCHE',()=>{if(clock>=waitUntil)start()});
    }
    else G.controls(p,s.w)
   }
@@ -189,18 +207,15 @@ function show(el,visible){if(el.hidden===visible)el.hidden=!visible}
 function render(){
  if(!B)return;zones=[];setup();G.draw();particles();
  if(phase==='lobby'&&!G.inlineTitle){c.save();logo(G.title,G.duel?'2 SPIELER  ·  BEIDE BEREIT?':G.solo?(roster.length?roster.length+' AM START':'1–4 SPIELER  ·  PLATZ WÄHLEN'):roster.length>=2?roster.length+' SPIELER  ·  START BEREIT':roster.length?'WEITEREN PLATZ WÄHLEN':'2–8 SPIELER  ·  PLATZ WÄHLEN',G.accent);c.restore()}
- if(phase==='count'){dot(W/2,500,83,'#080e1bf5',G.accent,4);txt(Math.ceil(count),W/2,503,105)}
+ if(phase==='count'||(phase==='play'&&time<.55))G.lights();
  if(phase==='pause')banner('PAUSE','WEITER AM SPIELERPLATZ');
- if(phase==='over'){
-  const win=results.length===1?results[0]:-1;
-  banner(win<0?'REMIS':names[win]+' GEWINNT',resultText||'REVANCHE?',win<0?'#fff':colors[win],56)
- }
+ if(phase==='over')G.standings();
  for(const s of seats)seatUI(s);
  tool(39,40,'full',full);
  show(gamesMenu,phase==='lobby');
  show(homeButton,phase!=='lobby'||roster.length>0);
  show(pauseButton,phase==='play'||phase==='count');
- for(const group of lapPickers)show(group,phase==='lobby');
+ for(const group of pickers)show(group,phase==='lobby');
 }
 function step(dt){
  clock+=dt;
@@ -649,37 +664,118 @@ function stepYaw(state, motion, dt, params = DEFAULT_PARAMS) {
   return { slip: slip + dt * nextYawRate - turn, yawRate: nextYawRate, rearSlip };
 }
 
-// Alpine circuit, metres. Round each polygon corner with a tangent circular arc.
-// The long diagonal passes above the return leg. Opposite signed turns sum to zero.
-const corners=[
- [-3.30,2.75,.84],[3.30,-2.75,.98],[5.30,-2.75,1.10],
- [5.30,-1.22,.65],[4.15,-.55,.62],[4.15,.62,.69],
- [5.30,1.25,.66],[5.30,2.75,.93],[2.55,2.75,1.04],
- [2.55,.95,.63],[1.14,.95,.58],
- [-3.30,-2.75,1.18],[-5.30,-2.75,.96],[-5.30,-1,.64],
- [-3.82,-1,.61],[-3.82,.26,.70],[-5.30,1.47,.64],[-5.30,2.75,.88]
+// Table adaptations. Each vertex is [x, y, bend radius] in metres.
+// Start on the straight from vertex 0 to 1. A flyover, if present, passes
+// through (0,0) on the straight leaving the indicated vertex.
+const circuits=[
+ {
+  name:'Suzuka',country:'Japan',bridge:15,start:.52,gauges:[[5.52,-1.84],[-5.36,.91]],
+  terrain:['#b84253','#98233e','#55152e'],
+  corners:[
+   [3.7,-3.3,.57],[7.45,-3.3,1.6],[7.45,.44,.71],
+   [5.86,-.12,.62],[4.98,1.52,.62],[3.76,.86,.59],
+   [2.74,3.28,.95],[1.64,3.28,.57],[-1.65,-3.3,.87],
+   [-3.55,-3.3,.74],[-3.55,-1.61,.75],[-4.98,-1.13,1.7],
+   [-6.5,-.84,1.12],[-7.48,.46,1.36],[-7.48,3.3,1.23],
+   [-5.5,3.3,.81],[2.55,-1.53,.92],
+   [3.67,-1.53,.52],[3.15,-2.66,.54]
+  ]
+ },
+ {
+  name:'Monza',country:'Italien',start:.54,gauges:[[-4.63,1.35],[6.48,-2.22]],
+  terrain:['#368278','#19605c','#10303d'],
+  corners:[
+   [-7.68,-3.29,.97],[1.24,-3.02,.55],[1.62,-2.28,.56],
+   [3.54,-2.31,2.81],[5.07,-1.24,2.31],[5.61,.87,.58],
+   [6.41,1.14,.55],[7.55,3.28,.97],[4.98,3.32,.76],
+   [3.47,1.61,2.19],[.72,-.45,.62],[-.39,-.39,.59],
+   [-.98,-1.03,.69],[-6.39,-1.19,2.86],[-7.68,-1.49,.98]
+  ]
+ },
+ {
+  name:'Spa',country:'Belgien',start:.42,gauges:[[-5.99,-2.36],[-.17,2.65]],
+  terrain:['#477697','#295578','#18273f'],
+  corners:[
+   [-3.99,.39,.54],[-8.95,3.71,.64],[-7.71,1.08,1.04],
+   [-4.96,-.46,2.12],[-4.38,-1.34,.64],[-3.21,-1.48,.72],
+   [-1.65,-2.1,1.87],[4.58,-3.44,.56],[5.15,-2.81,.56],
+   [6.32,-3.05,.71],[8.71,-1.22,.59],[7.03,-.79,.59],
+   [6.15,-1.71,.77],[2.65,-1.34,.91],[2.16,-.05,.8],
+   [3.24,.47,1.25],[5.77,.28,.61],[5.48,1.76,.57],
+   [7.66,2.47,.68],[6.12,3.5,.89],[4.25,3.13,2.4],
+   [2.34,1.47,2.6],[.14,.32,2.23],[-2.28,1.28,2.05],
+   [-3.5,2.04,.55]
+  ]
+ },
+ {
+  name:'Spielberg',country:'Österreich',start:.45,gauges:[[-5.62,1.46],[5.11,-2.02]],
+  terrain:['#b95739','#993b2c','#531d28'],
+  corners:[
+   [7.48,1.54,.83],[-1.19,3.42,.61],[-3.39,.82,2.8],
+   [-4.95,-1.47,2.65],[-7.87,-3.39,.58],[-4.46,-3.46,3.3],
+   [2.65,-2.69,.66],[1.21,-1.16,1.34],[-2.68,-1.67,.98],
+   [-1.17,1.35,.91],[.39,-.08,1.46],[6.75,-.18,.81]
+  ]
+ },
+ {
+  name:'Interlagos',country:'Brasilien',start:.64,gauges:[[-4.28,-.2],[6.65,3.24]],
+  terrain:['#528452','#286048','#133536'],
+  corners:[
+   [.91,-4.21,3.1],[-8.88,-2.07,.56],[-7.33,-.94,.58],
+   [-8.67,.72,.97],[-7.83,2.14,1.56],[4.16,4.27,.89],
+   [4.74,2.16,1.32],[-1.95,-.89,1.08],[-.87,-2.64,1.17],
+   [2.71,-2.81,.55],[.95,-.98,.56],[2.23,-.64,.71],
+   [4.73,-2.17,1.44],[6.92,-2.04,.56],[3.68,.01,.98],
+   [7.98,2.1,.73],[8.91,.07,1.51],[7.53,-3.08,2.37],
+   [4.86,-3.91,2.54]
+  ]
+ },
+ {
+  name:'Alpenring',country:'Klassiker',bridge:0,start:.5,gauges:[[-2.26,0],[2.67,-.29]],
+  terrain:['#ca3941','#ae2233','#63162c'],
+  corners:[
+   [-3.30,2.75,.84],[3.30,-2.75,.98],[5.30,-2.75,1.10],
+   [5.30,-1.22,.65],[4.15,-.55,.62],[4.15,.62,.69],
+   [5.30,1.25,.66],[5.30,2.75,.93],[2.55,2.75,1.04],
+   [2.55,.95,.63],[1.14,.95,.58],
+   [-3.30,-2.75,1.18],[-5.30,-2.75,.96],[-5.30,-1,.64],
+   [-3.82,-1,.61],[-3.82,.26,.70],[-5.30,1.47,.64],[-5.30,2.75,.88]
+  ]
+ }
 ];
-const BRIDGE=Math.atan2(-2.75,3.30),RETURN_TIME=1.4;
-const WORLD_X=5.98,WORLD_Y=3.43;
+
+// Round each polygon corner with a tangent circular arc.
+const RETURN_TIME=1.4;
+let circuit,corners,bends,BRIDGE,WORLD_X,WORLD_Y,LAP,rails,walls;
+const lanes=new Map();
 const motor=withParams({freeSpeed:5.6,spinUpAcceleration:10}),TOP=terminalSpeed(1,motor);
 const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const heading=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);
-const bends=corners.map((p,i)=>{
- const prev=corners[(i+corners.length-1)%corners.length],next=corners[(i+1)%corners.length];
- const a=heading(prev,p),turn=angleDelta(heading(p,next),a),sign=Math.sign(turn);
- const trim=p[2]*Math.tan(Math.abs(turn)/2);
- const x=p[0]-trim*Math.cos(a),y=p[1]-trim*Math.sin(a);
- return {x,y,a,turn,sign,r:p[2],trim,cx:x-sign*p[2]*Math.sin(a),cy:y+sign*p[2]*Math.cos(a)}
-});
-const lanes=new Map();
+function setCircuit(track){
+ circuit=track;corners=track.corners;lanes.clear();
+ BRIDGE=track.bridge==null?null:heading(corners[track.bridge],corners[track.bridge+1]);
+ WORLD_X=Math.max(...corners.map(p=>Math.abs(p[0])))+.68;
+ WORLD_Y=Math.max(...corners.map(p=>Math.abs(p[1])))+.68;
+ bends=corners.map((p,i)=>{
+  const prev=corners[(i+corners.length-1)%corners.length],next=corners[(i+1)%corners.length];
+  const a=heading(prev,p),turn=angleDelta(heading(p,next),a),sign=Math.sign(turn);
+  const trim=p[2]*Math.tan(Math.abs(turn)/2);
+  const x=p[0]-trim*Math.cos(a),y=p[1]-trim*Math.sin(a);
+  return {x,y,a,turn,sign,r:p[2],trim,cx:x-sign*p[2]*Math.sin(a),cy:y+sign*p[2]*Math.cos(a)}
+ });
+ LAP=buildLane(0).length;
+ buildRails();
+}
 function buildLane(offset){
  const parts=[];let length=0;
  function straight(x,y,a,len,bridge=false){
-  if(len<=0)throw Error('Overlapping corner tangents');
+  if(len<=0)throw Error(circuit.name+' overlapping tangents at '+x+','+y+' ('+len+')');
   parts.push({start:length,x:x-offset*Math.sin(a),y:y+offset*Math.cos(a),a,k:0,bridge});
   length+=len;
  }
- straight(0,0,BRIDGE,Math.hypot(...corners[1].slice(0,2))-bends[1].trim,true);
+ const a0=heading(corners[0],corners[1]),t=circuit.start;
+ const x0=corners[0][0]*(1-t)+corners[1][0]*t,y0=corners[0][1]*(1-t)+corners[1][1]*t;
+ straight(x0,y0,a0,(bends[1].x-x0)*Math.cos(a0)+(bends[1].y-y0)*Math.sin(a0),circuit.bridge===0);
  for(let j=1;j<=corners.length;j++){
   const i=j%corners.length,b=bends[i],next=(i+1)%corners.length;
   const r=b.r-b.sign*offset;
@@ -687,50 +783,55 @@ function buildLane(offset){
   parts.push({start:length,a:b.a,k:b.sign/r,cx:b.cx,cy:b.cy,bridge:false});
   length+=Math.abs(b.turn)*r;
   const a=b.a+b.turn,x=corners[i][0]+b.trim*Math.cos(a),y=corners[i][1]+b.trim*Math.sin(a);
-  straight(x,y,a,i===0?Math.hypot(x,y):Math.hypot(bends[next].x-x,bends[next].y-y),i===0);
+  straight(x,y,a,((i===0?x0:bends[next].x)-x)*Math.cos(a)+((i===0?y0:bends[next].y)-y)*Math.sin(a),i===circuit.bridge);
  }
  const lane={parts,length};lanes.set(offset,lane);return lane
 }
-const LAP=buildLane(0).length;
 function lanePose(distance,offset=0){
  const lane=lanes.get(offset)||buildLane(offset);
- const s=((distance%LAP)+LAP)%LAP;
+ // A simple loop has longer outside slots. Map every complete slot to
+ // the same race distance, including its straights and bend curvature.
+ const scale=lane.length/LAP,s=(((distance%LAP)+LAP)%LAP)*scale;
  let lo=0,hi=lane.parts.length;
  while(hi-lo>1){const mid=(lo+hi)>>1;if(lane.parts[mid].start<=s)lo=mid;else hi=mid}
  const q=lane.parts[lo],d=s-q.start,a=q.a+q.k*d;
  if(!q.k)return {x:q.x+d*Math.cos(a),y:q.y+d*Math.sin(a),a,k:0,bridge:q.bridge};
- return {x:q.cx+Math.sin(a)/q.k,y:q.cy-Math.cos(a)/q.k,a,k:q.k,bridge:false}
+ return {x:q.cx+Math.sin(a)/q.k,y:q.cy-Math.cos(a)/q.k,a,k:q.k*scale,bridge:false}
 }
 function laneOffset(i,n){return (i-(n-1)/2)*Math.min(.30,.45/Math.max(1,n-1))}
 // The same polylines are drawn as guardrails and used for collision detection.
 // Continue the rail along short straights between bends on the same side.
-const joined=bends.map((b,i)=>{
- const next=bends[(i+1)%bends.length],a=b.a+b.turn;
- const x=b.cx+b.sign*b.r*Math.sin(a),y=b.cy-b.sign*b.r*Math.cos(a);
- return b.sign===next.sign&&Math.hypot(next.x-x,next.y-y)<2.65
-});
-const rails=[];
-for(const [j,b] of bends.entries()){
- const before=joined[(j+bends.length-1)%bends.length]?0:.06,after=joined[j]?0:.06;
- const r=b.r+.535,start=b.a-b.turn*before,angle=b.turn*(1+before+after);
- const n=Math.ceil(Math.abs(angle)*r/.075),points=[];
- for(let i=0;i<=n;i++){
-  const a=start+angle*i/n;
-  points.push([b.cx+b.sign*r*Math.sin(a),b.cy-b.sign*r*Math.cos(a)]);
+function buildRails(){
+ const joined=bends.map((b,i)=>{
+  const next=bends[(i+1)%bends.length],a=b.a+b.turn;
+  const x=b.cx+b.sign*b.r*Math.sin(a),y=b.cy-b.sign*b.r*Math.cos(a);
+  return b.sign===next.sign&&Math.hypot(next.x-x,next.y-y)<2.65
+ });
+ rails=[];
+ for(const [j,b] of bends.entries()){
+  const before=joined[(j+bends.length-1)%bends.length]?0:.06,after=joined[j]?0:.06;
+  const r=b.r+.535,start=b.a-b.turn*before,angle=b.turn*(1+before+after);
+  const n=Math.ceil(Math.abs(angle)*r/.075),points=[];
+  for(let i=0;i<=n;i++){
+   const a=start+angle*i/n;
+   points.push([b.cx+b.sign*r*Math.sin(a),b.cy-b.sign*r*Math.cos(a)]);
+  }
+  rails.push(points);
  }
- rails.push(points);
+ for(let i=0;i<bends.length;i++)if(joined[i])rails[i].push(rails[(i+1)%bends.length][0]);
+ walls=[...rails,[[-WORLD_X,-WORLD_Y],[WORLD_X,-WORLD_Y],[WORLD_X,WORLD_Y],[-WORLD_X,WORLD_Y],[-WORLD_X,-WORLD_Y]]]
+  .flatMap(points=>points.slice(1).map(([X,Y],i)=>{
+   const [x,y]=points[i],dx=X-x,dy=Y-y;
+   return {x,y,dx,dy,len2:dx*dx+dy*dy,left:Math.min(x,X),right:Math.max(x,X),top:Math.min(y,Y),bottom:Math.max(y,Y)};
+  }));
 }
-for(let i=0;i<bends.length;i++)if(joined[i])rails[i].push(rails[(i+1)%bends.length][0]);
-const walls=[...rails,[[-WORLD_X,-WORLD_Y],[WORLD_X,-WORLD_Y],[WORLD_X,WORLD_Y],[-WORLD_X,WORLD_Y],[-WORLD_X,-WORLD_Y]]]
- .flatMap(points=>points.slice(1).map(([X,Y],i)=>{
-  const [x,y]=points[i],dx=X-x,dy=Y-y;
-  return {x,y,dx,dy,len2:dx*dx+dy*dy,left:Math.min(x,X),right:Math.max(x,X),top:Math.min(y,Y),bottom:Math.max(y,Y)};
- }));
+setCircuit(circuits[0]);
 function releaseCar(p,q){
  const a=q.a+p.slip,b=motor.pinToCenterOfMass,w=p.yawRate;
  // Remove the guide constraint. The centre of mass inherits both translation
  // and the velocity due to rotation about the guide pin.
- const vx=p.speed*Math.cos(q.a)+b*w*Math.sin(a),vy=p.speed*Math.sin(q.a)-b*w*Math.cos(a);
+ const speed=p.speed*(p.offset==null?1:lanes.get(p.offset).length/LAP);
+ const vx=speed*Math.cos(q.a)+b*w*Math.sin(a),vy=speed*Math.sin(q.a)-b*w*Math.cos(a);
  return {x:q.x-b*Math.cos(a),y:q.y-b*Math.sin(a),a,vx,vy,w,age:0,hits:0,impact:null,trail:[],travel:0};
 }
 function crashStep(o,dt){
@@ -809,10 +910,28 @@ function drive(p,gas,dt){
 
 // Frost Rally. Track and vehicle simulation are in slot-model.js and OpenSlotCars.
 // This file only projects the metre-based circuit onto the table.
-const gauges=[[-2.26,0],[2.75,-.68]];
 let terrain,deck,sxM,syM,scaleM,halfRoad,laneCount,preview=[],round=0;
 let raceLaps=3;
 const lapPickers=[...document.querySelectorAll('.laps')];
+const trackPickers=[...document.querySelectorAll('.tracks')],pickers=[...lapPickers,...trackPickers];
+function selectTrack(delta){
+ if(phase!=='lobby')return;
+ if(delta){
+  setCircuit(circuits[(circuits.indexOf(circuit)+delta+circuits.length)%circuits.length]);
+  round=0;rebuild(roster.length||2);
+ }
+ for(const group of trackPickers){
+  group.querySelector('strong').textContent=circuit.name;
+  group.querySelector('small').textContent=circuit.country;
+ }
+ if(B)render()
+}
+for(const group of trackPickers){
+ group.innerHTML='<button aria-label="Vorherige Strecke"></button><div aria-live="polite"><small></small><strong></strong></div><button aria-label="Nächste Strecke"></button>';
+ group.firstElementChild.onclick=()=>selectTrack(-1);
+ group.lastElementChild.onclick=()=>selectTrack(1);
+}
+selectTrack(0);
 function selectLaps(n){
  if(phase!=='lobby')return;
  raceLaps=n;
@@ -879,6 +998,15 @@ function roadArt(bridge){
  }
  c.restore()
 }
+function finishLine(){
+ const q=lanePose(0);
+ local(q.x,q.y,q.a,()=>{
+  const z=(2*halfRoad-.04)/18;
+  for(let j=0;j<18;j++)for(let i=0;i<3;i++)
+   rect((i-1.5)*z,j*z-halfRoad+.02,z+.001,z+.001,0,(i+j)%2?'#fff8de':'#12131c');
+  for(const side of [-1,1])arrow(.26,side*(halfRoad-.076),0,.059,'#fff8de')
+ })
+}
 function bridgeArt(){
  // The deck casts a shadow across the lower road. Abutments sit outside its clearance.
  local(0,0,BRIDGE,()=>{
@@ -894,9 +1022,6 @@ function bridgeArt(){
  });
  roadArt(true);
  local(0,0,BRIDGE,()=>{
-  const z=(2*halfRoad-.04)/18;
-  for(let j=0;j<18;j++)for(let i=0;i<3;i++)
-   rect((i-1.5)*z,j*z-halfRoad+.02,z+.001,z+.001,0,(i+j)%2?'#fff8de':'#12131c');
   for(const side of [-1,1]){
    const x=side*.965;
    line(x,-halfRoad,x,halfRoad,'#0e111a',.018);
@@ -947,8 +1072,8 @@ function chalet(x,y,a,size){
  },size)
 }
 function landscape(){
- rect(0,0,W,H,0,rad(B.cx,500,W*.63,'#ca3941','#ae2233','#63162c'));
- const random=rng(920);
+ rect(0,0,W,H,0,rad(B.cx,500,W*.63,...circuit.terrain));
+ const random=rng(920+circuits.indexOf(circuit)*137);
  metres(()=>{
   // Irregular contour lines and clusters of snow-covered firs continue off the table.
   for(const [x,y] of [[-5.9,0],[5.4,-3.3],[0,3.9],[.1,-3.5],[4.5,2.1],[-3,1]]){
@@ -962,21 +1087,29 @@ function landscape(){
    }
   }
   for(let i=0;i<2700;i++)dot((random()*2-1)*WORLD_X,(random()*2-1)*WORLD_Y,.003+random()*.011,'#fff1e43b');
-  const path=route(0,false),houses=[[-4.27,-1.94,.22],[-3.85,-1.77,.22],[4.25,1.95,-.28],[3.79,2.02,-.28],[-.41,1.86,-.18],[.07,1.74,-.18],[.58,-2.08,.31]];
-  for(let i=0;i<860;i++){
-   const x=(random()*2-1)*WORLD_X,y=(random()*2-1)*WORLD_Y,r=.068+random()*.12;
-   if(gauges.some(([X,Y])=>hyp(x-X,y-Y)<.76+r)||houses.some(([X,Y])=>hyp(x-X,y-Y)<.25+r))continue;
+  const path=route(0,false),houses=[],gauges=circuit.gauges;
+  const maxX=W/(2*sxM),maxY=H/(2*syM);
+  for(let i=0;i<1350;i++){
+   const x=(random()*2-1)*maxX,y=(random()*2-1)*maxY,r=i<180?.27:.068+random()*.12;
+   if(gauges.some(([X,Y])=>hyp(x-X,y-Y)<.93+r)||houses.some(([X,Y])=>hyp(x-X,y-Y)<.32+r))continue;
    if(path.some(([X,Y])=>(X-x)**2+(Y-y)**2<(.55+r)**2))continue;
+   if(i<180){
+    if(houses.length<14&&Math.abs(x)<WORLD_X-.5&&Math.abs(y)<WORLD_Y-.5)houses.push([x,y,(random()-.5)*.8]);
+    continue
+   }
    fir(x,y,r)
   }
   for(const h of houses)chalet(...h,1);
-  roadArt(false);guardrails()
+  roadArt(false);guardrails();
+  if(circuit.bridge!==0)finishLine()
  })
+ for(const y of [0,H-135])rect(0,y,W,135,0,grad(0,y,0,y+135,...(y?['#260e2000','#190d1de0']:['#190d1de0','#260e2000'])))
 }
 function rebuild(n){
  laneCount=n;halfRoad=Math.max(.265,Math.abs(laneOffset(0,n))+.11);
- sxM=W/(2*WORLD_X);syM=H/(2*WORLD_Y);scaleM=Math.sqrt(sxM*syM);
- terrain=layer(landscape);deck=layer(()=>metres(bridgeArt),true);
+ sxM=(W-244)/(2*WORLD_X);syM=(H-268)/(2*WORLD_Y);scaleM=Math.sqrt(sxM*syM);
+ terrain=layer(landscape);
+ deck=BRIDGE===null?null:layer(()=>metres(()=>{bridgeArt();if(circuit.bridge===0)finishLine()}),true);
  preview=Array.from({length:n},(_,i)=>{const p=player(i);initCar(p,laneOffset(i,n));p.distance=LAP*[.165,.655,.34,.82][i];return p})
 }
 function carArt(p){
@@ -1021,6 +1154,7 @@ function drawCar(p){
  const q=lanePose(p.distance,p.offset),o=p.off,a=o?o.a:q.a+p.slip;
  const x=o?o.x:q.x-motor.pinToCenterOfMass*cos(a),y=o?o.y:q.y-motor.pinToCenterOfMass*sin(a);
  c.save();
+ if(Number.isFinite(p.finishAt))c.globalAlpha=clamp(1-(time-p.finishAt)/.55,0,1);
  if(o){
   const fade=clamp((RETURN_TIME-o.age)/.32,0,1);
   c.globalAlpha=fade;
@@ -1052,7 +1186,9 @@ function drawCar(p){
 }
 function instruments(){
  const lobby=phase==='lobby',best=Math.min(...P.map(p=>p.best));
- for(const [i,[x,y]] of gauges.entries())local(px(x),py(y),0,()=>{
+ const arrived=P.filter(p=>Number.isFinite(p.finishAt)).length;
+ const progress=arrived?arrived+' / '+P.length:Math.min(raceLaps,1+Math.floor(Math.max(0,...P.map(p=>p.distance))/LAP))+' / '+raceLaps;
+ for(const [i,[x,y]] of circuit.gauges.entries())local(px(x),py(y),0,()=>{
   dot(0,.045,.56,'#480c2188');
   dot(0,0,.56,'#481226','#f3917b',.012);
   dot(0,0,.52,rad(0,-.26,.78,'#742334','#31142a'),'#ee8e7066',.007);
@@ -1064,12 +1200,12 @@ function instruments(){
    txt(roster.length?roster.length+' AM START':'1–4 SPIELER',0,.27,.073,'#ffe4bd',800);
    return
   }
-  const heading=i===0?'RUNDE':lobby?'ALPENRING':'BESTZEIT';
-  const value=i===0?Math.min(raceLaps,1+Math.floor(Math.max(...P.map(p=>p.distance))/LAP))+' / '+raceLaps:lobby?seconds(LAP)+' m':seconds(best);
+  const heading=i===0?(arrived?'IM ZIEL':'RUNDE'):lobby?circuit.name.toUpperCase():'BESTZEIT';
+  const value=i===0?progress:lobby?seconds(LAP)+' m':seconds(best);
   txt(heading,0,-.205,.104,'#ffce9e',800,'Arial',.68);
   txt(value,0,.012,.233,'#fff',950,'Arial',.76);
-  txt(i===0?seconds(time)+' s':lobby?'18 KURVEN':Number.isFinite(best)?'SEKUNDEN':'–',0,.236,.087,'#ffc4b1',800,'Arial',.65)
- },Math.min(sxM,syM)*1.03)
+  txt(i===0?seconds(time)+' s':lobby?bends.length+' KURVEN':Number.isFinite(best)?'SEKUNDEN':'–',0,.236,.087,'#ffc4b1',800,'Arial',.65)
+ },Math.min(sxM,syM)*1.47)
 }
 // Recessed controls sit in the infield at the four edges. The full touch
 // target includes a small margin so a thumb can stay on the same button.
@@ -1104,7 +1240,46 @@ const G={
    zone(77,0,88,100,()=>{roster=roster.filter(i=>i!==s.i)})
   }
  },
+ lights(){
+  const go=phase==='play',n=go?0:Math.ceil(count),col=go?'#70ff9b':'#ff5349';
+  local(W/2-282,72,0,()=>{
+   rect(-136,-49,272,98,26,'#0a1020','#bd8e83',2);
+   txt(go?'LOS':n,-82,3,go?37:76,go?col:'#fff',950);
+   for(let j=0;j<3;j++){
+    const x=-13+j*55,on=go||j<n;
+    dot(x,0,24,'#030611','#45495a',2);
+    if(on)glow(col,16);
+    dot(x,0,19,on?col:'#282432');off();
+    if(on)dot(x-5,-6,5,'#fff9')
+   }
+  })
+ },
+ place(p){return 1+P.filter(q=>q.finishAt<p.finishAt-1e-6).length},
+ standings(){
+  const order=P.slice().sort((a,b)=>a.finishAt-b.finishAt);
+  const close=order.some((p,j)=>j&&seconds(p.finishAt)===seconds(order[j-1].finishAt));
+  const h=122+order.length*66;
+  local(W/2,500-h/2,0,()=>{
+   rect(-268,0,536,h,27,'#090f20fa',order[0].col,3);
+   txt('ZIELEINLAUF',0,42,42,'#fff',950);
+   txt(circuit.name.toUpperCase()+'   ·   '+raceLaps+' RUNDEN',0,82,21,'#ffce9e');
+   order.forEach((p,j)=>{
+    const y=134+66*j;
+    rect(-242,y-28,484,56,13,p.col+'1f');
+    txt(G.place(p)+'.',-204,y,34,p.col,950);
+    dot(-143,y,19,p.col);txt(p.i+1,-143,y+1,24,'#101423');
+    txt(names[p.i],-55,y,29,p.col,900,'Arial',119);
+    txt(p.finishAt.toFixed(close?4:2).replace('.',',')+' s',142,y,31,'#fff',800,'Arial',174)
+   })
+  })
+ },
  controls(p){
+  if(Number.isFinite(p.finishAt)){
+   pedal(0,222,p.col,false);
+   txt(G.place(p)+'. PLATZ',0,-13,29,p.col,950);
+   txt(seconds(p.finishAt)+' s',0,17,23);
+   return
+  }
   control(p,0,0,0,234,107,on=>{
    if(p.i<2&&W<1550)c.scale(.88,.88);
    pedal(0,208,p.col,on);
@@ -1117,10 +1292,15 @@ const G={
  },
  update(dt){
   for(let n=0;n<4;n++){
-   for(const p of P)drive(p,pressed(p.i,0),dt/4);
-   const firstTime=Math.min(...P.map(p=>p.finishAt));
-   if(Number.isFinite(firstTime)){
-    finish(P.filter(p=>p.finishAt-firstTime<1e-6),seconds(firstTime)+' s  ·  '+raceLaps+' RUNDEN');return
+   for(const p of P){
+    if(Number.isFinite(p.finishAt))continue;
+    drive(p,pressed(p.i,0),dt/4);
+    if(Number.isFinite(p.finishAt)){
+     for(const [id,input] of held)if(input.i===p.i)held.delete(id)
+    }
+   }
+   if(P.every(p=>Number.isFinite(p.finishAt))){
+    finish(P.filter(p=>G.place(p)===1),raceLaps+' RUNDEN');return
    }
   }
  },
@@ -1133,6 +1313,7 @@ const G={
    if(lobby){p.i=roster[j]??j;p.col=colors[p.i]}
    if(!lanePose(p.distance,p.offset).bridge)drawCar(p)
   }
+  if(!deck)return;
   blit(deck);
   for(const p of cars){
    const q=lanePose(p.distance,p.offset);

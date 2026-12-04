@@ -397,33 +397,50 @@ function buzzers(){
   }
   for(const dir of [-1,1])box(ui,'count',C,450+dir*367,134,48,dir<0?180:0,g.duel?'Stechen':svg('stack')+(g.draw.length+1));
 }
-// Jede Farbe steht für jedes Motiv zur Wahl, auch mehrfach auf derselben Karte.
-const inks=[
-  [240,35,48],[255,133,12],[255,211,8],[115,196,25],[0,157,86],[0,189,183],
-  [0,170,246],[39,84,225],[151,67,197],[244,52,145],[150,83,42],[63,60,68],[203,211,226]
+// Die Grundtöne sind direkt aus dem jeweils ersten Originalmotiv abgelesen.
+// Weiß, Konturen und andersfarbige Details bleiben beim Tausch erhalten.
+const families=[
+  [[252,42,42], 'heart lips target clown lady fire maple sign'],
+  [[253,139,0], 'anchor bottle ginger carrot key clef clock hammer car'],
+  [[254,206,2], 'bolt bulb dog flower cheese moon bang sun'],
+  [[98,192,39], 'apple tree cactus dino turtle clover question splat'],
+  [[11,196,253], 'drop snowman pencil dolphin ghost snow ice igloo'],
+  [[166,100,183], 'candle cat scissors hand dragon eye bird web'],
+  [[27,27,29], 'bomb spider lock knight glasses skull yin zebra']
 ];
-const darkFill=new Set(['spider','bomb','knight','glasses','yin']);
-const paleFill=new Set(['zebra','skull','ghost','ice','igloo','snowman','flower','pencil','bulb','bottle']);
+const inks=families.map(([rgb])=>rgb);
+const originalInk=Object.fromEntries(families.flatMap(([rgb,keys])=>keys.split(' ').map(k=>[k,rgb])));
 function tint(k,ink){
   const source=originals[k],canvas=document.createElement('canvas');
-  if(ink[0]>190&&ink[1]>190)canvas.className='light';
+  const from=originalInk[k],dark=from===originalInk.bomb;
+  if(ink===originalInk.bolt&&ink!==from)canvas.className='light';
   function paint(){
     const w=canvas.width=source.naturalWidth,h=canvas.height=source.naturalHeight;
-    const ctx=canvas.getContext('2d');
+    // Die kleinen Bilder werden pixelweise verarbeitet. Auch beim erneuten
+    // Einblenden dieselbe Rundung an halbtransparenten Kanten verwenden.
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(source,0,0);
+    if(ink===from)return;
     const pixels=ctx.getImageData(0,0,w,h),p=pixels.data;
-    const dark=darkFill.has(k),pale=paleFill.has(k),range=k==='lock'?78:215;
+    const max=Math.max(...from),min=Math.min(...from);
+    const hue=from.map(v=>(v-min)/(max-min));
+    const blackLevel=k==='lock'?94:25;
     for(let i=0;i<p.length;i+=4){
       if(!p[i+3])continue;
       const hi=Math.max(p[i],p[i+1],p[i+2]),lo=Math.min(p[i],p[i+1],p[i+2]);
-      // Dunkle Konturen, farbige Flächen und helle Reflexe getrennt abbilden.
-      // Bei schwarzen Figuren ist schon der dunkle Körper die Farbfläche.
-      const shade=dark?Math.min(1,.37+hi/35):Math.min(1,Math.max(0,(hi-20)/range));
-      const shine=dark?Math.max(0,(lo-34)/221):Math.max(0,(lo-120)/135);
-      for(let c=0;c<3;c++){
-        const base=10+(ink[c]-10)*shade;
-        p[i+c]=pale?base*(.67+.33*shine)+(255-base)*shine*.32:base+(255-base)*shine;
+      let white,pigment;
+      if(dark){
+        // Bei Schwarz tragen die dunklen Flächen selbst die Farbe, etwa die Zebrastreifen.
+        white=Math.max(0,(hi-blackLevel)/(255-blackLevel));
+        pigment=(1-white)*Math.min(1,hi/(blackLevel*.72));
+      }else{
+        const span=hi-lo;
+        if(span<6||hue.some((v,c)=>Math.abs((p[i+c]-lo)/span-v)>.55))continue;
+        // Den Grundton austauschen, den Weißanteil und die Schattierung beibehalten.
+        white=Math.max(0,(hi-span*max/(max-min))/255);
+        pigment=Math.min(1-white,(hi-255*white)/max);
       }
+      for(let c=0;c<3;c++)p[i+c]=255*white+ink[c]*pigment;
     }
     ctx.putImageData(pixels,0,0);
   }

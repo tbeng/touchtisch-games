@@ -66,7 +66,8 @@ button>*,a>*{pointer-events:none}
 .cue{flex-direction:column;gap:12px}
 .rule{display:flex;align-items:center;justify-content:center;gap:.3em;line-height:1;color:#fff;font-weight:900;letter-spacing:.02em}
 .rule .ico{width:1.25em;height:1.25em}
-.word{width:100%;border:.09em solid transparent;border-radius:.26em;background:#0b0b19;font:1000 1em/1.06 "Arial Black",Arial,sans-serif;letter-spacing:-.045em;padding:0 .12em .045em;box-shadow:0 0 0 2px #ffffff26}
+.word{width:100%;border:.11em solid;border-radius:.26em;font:1000 1em/1.06 "Arial Black",Arial,sans-serif;letter-spacing:-.025em;padding:.08em .12em .08em;box-shadow:inset 0 0 0 .045em #080916;-webkit-text-stroke:.09em #080916;paint-order:stroke fill}
+.word.umlaut{padding-block:.16em 0}
 .dial{flex-direction:column;gap:3px}
 .dial svg{width:100%;height:65%}
 .wiring{width:100%;height:100%;overflow:visible}
@@ -82,9 +83,9 @@ button>*,a>*{pointer-events:none}
 .rules h2{margin:0;font-size:58px;color:var(--accent)}
 .rules p{margin:0;max-width:930px;font-size:32px;font-weight:650;line-height:1.35}
 .examples{display:flex;gap:20px;justify-content:center}
-.example{width:230px;display:grid;justify-items:center;gap:20px;padding:20px 8px;background:var(--panel);border-radius:22px}
+.example{width:250px;display:grid;justify-items:center;gap:20px;padding:20px 8px;background:var(--panel);border-radius:22px;font-size:23px}
 .example .word{font-size:56px;width:89%}
-.example .shape{font-size:48px}
+.sampleKey{display:grid;place-items:center;width:96px;height:72px;border:2px solid #ffffff80;border-radius:16px;color:#101526;font-size:40px;box-shadow:inset 0 -6px 0 #05072430}
 .actions button{height:84px;padding:0 27px;font-size:32px}
 .rank{flex-direction:column;gap:10px}
 .rank strong{font-size:46px;letter-spacing:-.03em}
@@ -147,35 +148,40 @@ function bag(values){
  };
 }
 const game='brain',title=['BRAIN','FUCK'],rounds=20;
-const ruleNames={eye:'FARBE',book:'WORT',stop:'STOPP',frame:'RAHMEN'};
-function deck(level){
- const rules=bag([['eye','book','eye','book'],['eye','book','eye','book','stop'],['eye','book','frame','stop','eye','book','frame']][level]);
- const answer=bag([...four,...four]);
+const ruleNames={ink:'SCHRIFTFARBE',word:'TEXT',frame:'RAHMEN',background:'HINTERGRUND'};
+const fields=Object.keys(ruleNames);
+// Jede Ansage und jede richtige Taste kommt fünfmal vor, ohne feste Viererfolge.
+function balanced(values){
+ const pool=range(rounds).map(i=>values[i%values.length]);
+ let order;
+ do{order=shuffle(pool)}while(order.some((v,i)=>i>=2&&v===order[i-1]&&v===order[i-2]));
+ return order;
+}
+function deck(){
+ const answers=balanced(four);
  let prev;
- return range(rounds).map(i=>{
-  let rule=rules();
-  // Keine Stopp-Aufgabe zum Einstieg.
-  if(i===0&&rule==='stop')rule=pick(['eye','book']);
-  const a=answer(),other=shuffle(four.filter(k=>k!==a));
-  let word=rule==='book'?a:other[0],ink=rule==='eye'?a:other[1];
-  const frame=level===2?(rule==='frame'?a:other[2]):null;
-  if(rule!=='frame'&&rand(6)===0)word=ink=a;
-  if(prev&&prev.ink===ink&&prev.word===word&&prev.rule===rule){
-   if(rule==='book')ink=other[0]===ink?other[1]:other[0];
-   else word=other[0]===word?other[1]:other[0];
-  }
-  const time=rule==='stop'?[0,1650,1350][level]:[4100,3400,2800][level]-i*[80,75,65][level];
-  return prev={rule,word,ink,frame,answer:rule==='stop'?null:a,time,reveal:880};
+ return balanced(fields).map((rule,i)=>{
+  const answer=answers[i],card={rule,answer,time:2800-i*65,reveal:880,[rule]:answer};
+  const others=fields.filter(f=>f!==rule);
+  do{
+   const remaining=shuffle(four.filter(k=>k!==answer));
+   others.forEach((f,j)=>card[f]=remaining[j]);
+  }while(prev&&fields.every(f=>card[f]===prev[f]));
+  return prev=card;
  });
 }
 function ruleLabel(r){return '<div class="rule">'+icon(r)+ruleNames[r]+'</div>'}
-function wordBox(t){return '<div class="word" style="color:'+colors[t.ink]+';border-color:'+(colors[t.frame]||'transparent')+'">'+names[t.word]+'</div>'}
+function wordBox(t){
+ const label=names[t.word],cls=label.includes('Ü')?'word umlaut':'word';
+ return '<div class="'+cls+'" style="color:'+colors[t.ink]+';border-color:'+colors[t.frame]+';background-color:'+colors[t.background]+'">'+label+'</div>';
+}
 function puzzle(t){
  const sides=edges(),solo=sides.length===1,both=sides.some(s=>s%2)&&sides.some(s=>!(s%2));
  let html='';
  for(const s of sides){
   const horizontal=s%2===0,opposite=sides.includes((s+2)%4);
-  const w=solo?Math.min(780,horizontal?W*.68:620):both?(horizontal?Math.min(550,W-772):390):horizontal?600:458;
+  // Bei gemischter Belegung brauchen die gedrehten Ansagen seitlich Platz.
+  const w=solo?Math.min(780,horizontal?W*.68:620):both?(horizontal?Math.min(550,W-816):390):horizontal?600:458;
   const size=Math.min(w/4.15,solo?182:both?111:133);
   const d=solo?(horizontal?512:W*.41):both?(horizontal?306:294):opposite?(horizontal?341:W*.257):320;
   html+=oriented(s,d,w,250,'cue','<div style="font-size:'+Math.max(33,size*.38)+'px">'+ruleLabel(t.rule)+'</div><div style="width:100%;font-size:'+size+'px">'+wordBox(t)+'</div>');
@@ -186,10 +192,9 @@ function puzzle(t){
  return html+at(...center,h*1.18,h,solo?sides[0]*90:0,'dial',art+'<div class="counter">'+roundLabel()+'</div>');
 }
 function rules(){
- const sample={ink:1,word:0,frame:level===2?3:null};
- const list=['eye','book',...(level===2?['frame']:[]),...(level?['stop']:[])];
- return '<p>Tippe die Schriftfarbe oder das gelesene Wort.'+(level===2?' Beim Quadrat zählt die Rahmenfarbe.':'')+(level?' Bei Stopp die Finger stillhalten.':'')+'</p><div class="examples">'+
- list.map(r=>'<div class="example">'+ruleLabel(r)+wordBox(sample)+(r==='stop'?'Nicht tippen':shape({eye:1,book:0,frame:3}[r],true))+'</div>').join('')+'</div>';
+ const sample={ink:1,word:0,frame:3,background:2};
+ return '<p>Über dem Wort steht, welche Farbe du antippen sollst.</p><div class="examples">'+
+ fields.map(r=>'<div class="example">'+ruleLabel(r)+wordBox(sample)+'<div class="sampleKey" style="background:'+colors[sample[r]]+'">'+shape(sample[r])+'</div></div>').join('')+'</div>';
 }
 const scoreHelp='Ein Versuch pro Runde. Richtig gibt 2 Punkte, falsch kostet 1.<br>Der schnellste richtige Tipp bringt 1 Extrapunkt.<br>Im Solo gibt es den Bonus in der ersten Hälfte der Zeit.';
 function controls(p){return keys(p)}
@@ -213,11 +218,11 @@ function timeout(){reveal()}
 function scoreRound(){settle(players,task())}
 // Je Platz zählt nur der erste Kontakt. Knapp gleichzeitige Treffer teilen den Bonus.
 function settle(players,task){
- const hits=players.filter(p=>task.answer!==null&&p.key===task.answer);
+ const hits=players.filter(p=>p.key===task.answer);
  const first=Math.min(...hits.map(p=>p.ms));
  for(const p of players){
   const correct=p.key===task.answer;
-  const bonus=correct&&p.key!==null&&(players.length===1?p.ms<=task.time/2:p.ms<=first+85);
+  const bonus=correct&&(players.length===1?p.ms<=task.time/2:p.ms<=first+85);
   p.delta=correct?2+Number(bonus):p.key===null?0:-1;
   p.score+=p.delta;
   if(correct)p.hits++;
@@ -226,10 +231,10 @@ function settle(players,task){
 const $=s=>document.querySelector(s),stage=$('#stage'),ui=$('#ui'),overlay=$('#overlay'),art=$('#art').innerHTML;
 const glyphs=['<circle cx="12" cy="12" r="9.3"/>','<path d="M12 0.8 23.2 12 12 23.2.8 12Z"/>','<path d="M12 1 23 21H1Z"/>','<path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7Z"/>'];
 const icons={
- eye:'<path d="M1 12Q12-5 23 12 12 29 1 12Z"/><circle cx="12" cy="12" r="3.5"/>',
- book:'<path d="M12 6Q7 3 1 5v15q6-2 11 1 5-3 11-1V5q-6-2-11 1v15"/>',
- stop:'<path d="M2 2l20 20M9 5q8-2 14 7l-3 4M6 6l-5 6q7 10 16 6M10 10a3 3 0 0 0 4 4"/>',
+ ink:'<path d="M1 12Q12-5 23 12 12 29 1 12Z"/><circle cx="12" cy="12" r="3.5"/>',
+ word:'<path d="M12 6Q7 3 1 5v15q6-2 11 1 5-3 11-1V5q-6-2-11 1v15"/>',
  frame:'<rect x="3" y="3" width="18" height="18" rx="3" stroke-width="4"/>',
+ background:'<rect x="2" y="2" width="20" height="20" rx="3" fill="currentColor" stroke="none"/>',
  plus:'<path d="M12 4v16M4 12h16"/>',close:'<path d="m5 5 14 14M19 5 5 19"/>',
  go:'<path d="M6 3v18l15-9Z" fill="currentColor"/>',pause:'<path d="M8 5v14M16 5v14" stroke-width="5"/>',
  home:'<path d="m2 11 10-9 10 9M5 9v12h5v-7h4v7h5V9"/>',
@@ -248,7 +253,7 @@ const edgePoint=(s,d)=>[[W/2,1000-d],[d,500],[W/2,d],[W-d,500]][s];
 const oriented=(s,d,w,h,cl,html)=>at(...edgePoint(s,d),w,h,s*90,cl,html);
 const seats=[0,0,1,2,2,3].map((side,i)=>({side,id:i+1,color:['#52e1ff','#ff91ce','#ffb552','#a4ef64','#bb9cff','#ffeb63'][i],joined:false}));
 const edges=()=>[...new Set(players.map(p=>p.side))];
-const levels=['Leicht','Normal','Schwer'];
+const levels=game==='wire'?['Leicht','Normal','Schwer']:[];
 let W=1600,level=1,phase='menu',players=[],tasks=[],index=0,started=0,duration=0,pausedAt=null,modal='',facing=0,frame=0;
 const task=()=>tasks[index],roundLabel=()=>String(index+1).padStart(2,'0')+' / '+rounds;
 const tools=()=>btn('home','Hauptmenü',icon('home'))+btn('pause','Pause',icon('pause'));
@@ -274,8 +279,8 @@ function seatAt(p,d,w,h,cl,html,menu=false){
 function menu(){
  let h=at(W/2,459,645,448,0,'mascot',art)+at(W/2,666,900,130,-5,'logo',logo());
  for(const s of [0,2]){
-  h+=oriented(s,85,Math.min(546,W*.34),80,'levels',levels.map((l,i)=>btn('level-'+i,l,l,'','aria-pressed="'+(i===level)+'"')).join(''));
-  h+=oriented(s,185,440,70,'tools',back()+btn('help-'+s,'Spielregeln',icon('help'))+full());
+  if(levels.length)h+=oriented(s,85,Math.min(546,W*.34),80,'levels',levels.map((l,i)=>btn('level-'+i,l,l,'','aria-pressed="'+(i===level)+'"')).join(''));
+  h+=oriented(s,levels.length?185:85,408,70,'tools',back()+btn('help-'+s,'Spielregeln',icon('help'))+full());
  }
  for(const p of seats){
   const number='<span class="badge">'+p.id+'</span>';
@@ -330,7 +335,7 @@ function results(){
  return h;
 }
 function overlayHtml(){
- if(modal==='help')return at(W/2,facing?560:440,1100,780,facing*90,'rules','<h2>'+levels[level]+' · '+rounds+' Runden</h2>'+rules()+'<p>'+scoreHelp+'</p>')+
+ if(modal==='help')return at(W/2,facing?560:440,1100,780,facing*90,'rules','<h2>'+(levels.length?levels[level]+' · ':'')+rounds+' Runden</h2>'+rules()+'<p>'+scoreHelp+'</p>')+
    oriented(facing,93,500,90,'actions',btn('close','Zurück','Zurück','primary'));
  if(modal==='pause')return at(W/2,500,700,160,0,'title','Pause')+[0,2].map(s=>oriented(s,112,880,90,'actions',btn('home','Hauptmenü',icon('home')+'Menü')+btn('resume','Weiter',icon('go')+'Weiter','primary')+full())).join('');
  return '';
@@ -407,7 +412,7 @@ function action(value,time){
  if(a==='resume')return resume();
  if(a==='start'||a==='again')return start();
  if(a==='join'||a==='leave')seats[+b-1].joined=a==='join';
- if(a==='level')level=+b;
+ if(a==='level'&&levels[+b])level=+b;
  if(a==='help'){modal='help';facing=+b}
  if(a==='close')modal='';
  paint();

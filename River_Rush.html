@@ -24,8 +24,11 @@ button:focus-visible{outline:.6vmin solid white;outline-offset:.5vmin}
 button:active,.zug.down{filter:brightness(1.22);box-shadow:none;translate:0 .5vmin}
 button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .zug,.nochmal{position:absolute;bottom:2.6%;height:9%;min-height:44px;width:34%;color:#091f30;font-size:5.1vmin;font-weight:900}
-.links{left:6%;background:#ffda33}
-.rechts{right:6%;background:#ff739d}
+.zug{display:flex;align-items:center;justify-content:center;gap:1.8vmin;font-size:4.45vmin;cursor:grab;background:linear-gradient(var(--out),#ffffff70 var(--pull,0%),transparent var(--pull,0%)),var(--color)}
+.zug.down{cursor:grabbing;filter:none}
+.zug svg{width:8vmin;height:7vmin;stroke-width:3.2}
+.links{left:6%;--color:#ffda33;--out:to left}
+.rechts{right:6%;--color:#ff739d;--out:to right}
 #pause{position:absolute;bottom:2.6%;left:44%;width:12%;height:9%;min-height:44px}
 #tools{position:absolute;bottom:14.5%;left:0;right:0;display:flex;justify-content:center;gap:3vmin}
 #tools:has(#home[hidden]){gap:32vmin}
@@ -165,9 +168,13 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       <div class="best"><small>Rekord</small><span data-best>0 m</span></div>
     </div>
     <h1 id="title">RIVER<span>RUSH</span></h1>
-    <div class="hinweis">Zum Start paddeln</div>
-    <button class="zug links" type="button" aria-label="Links paddeln, Gelb">Paddeln</button>
-    <button class="zug rechts" type="button" aria-label="Rechts paddeln, Pink">Paddeln</button>
+    <div class="hinweis">Nach außen streichen</div>
+    <button class="zug links" type="button" aria-label="Gelb, nach links streichen">
+      <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M29 12H4m9-9-9 9 9 9"/></svg>Paddeln
+    </button>
+    <button class="zug rechts" type="button" aria-label="Pink, nach rechts streichen">
+      Paddeln<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M3 12h25m-9-9 9 9-9 9"/></svg>
+    </button>
     <button id="pause" type="button" aria-label="Pause" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
       <svg viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M7 4l12 8-12 8Z" fill="currentColor"/></svg>
@@ -219,6 +226,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     let ahead=1,frame=0,now=0,visible=true,paused=false,started=false,over=false;
     let protectedUntil=0,distance=0,previousBest=best;
     let time,x,y,a,v,w,slide,water,lastL,lastR,hits,impact,wallTime;
+    const pullAngle=new Map();
     let markX,markTime,freeUntil,freeSide,contactTime,contactSide;
     let wreck=null,shownDamage=-1;
     const breakAt=.62,endAt=2.85;
@@ -314,6 +322,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       const spin=clamp(((bx-x)*ny-(by-y)*nx)/36,-1,1);
       wreck={t:0,origin:x,dx:175*nx,dy:175*ny+side*24,spin:spin*2.3+side*.75};
       status.textContent='Das Boot sinkt.';
+      releaseAll();
       pause.hidden=true;
       for(const button of paddles)button.hidden=true;
     }
@@ -466,8 +475,11 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       boat.setAttribute('transform','translate('+(260+x-camera+28*drift)+' '+(y+towardMiddle)+') rotate('+(a*deg)+') scale(.62)');
       damage();
       for(const [oar,start] of [[yellow,lastL],[pink,lastR]]){
-        const p=clamp((time+elapsed-start)/.35,0,1);
-        oar.setAttribute('transform','rotate('+(14-65*Math.sin(Math.PI*p))+')');
+        const age=time+elapsed-start;
+        const swing=pullAngle.has(oar)
+          ?pullAngle.get(oar)*(1-ease(ramp(age,.08,.29)))
+          :Math.sin(Math.PI*clamp(age/.35,0,1));
+        oar.setAttribute('transform','rotate('+(14-65*swing)+')');
       }
       const t=impact?(time+elapsed-impact.t)/.42:2;
       splash.setAttribute('opacity',Math.max(0,1-t));
@@ -483,7 +495,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
         lives.setAttribute('aria-label',(3-hits)+' von 3 Leben');
       }
       hint.hidden=over||(started&&!paused);
-      const cue=paused?'Pause':'Zum Start paddeln';
+      const cue=paused?'Pause':'Nach außen streichen';
       if(hint.textContent!==cue)hint.textContent=cue;
     }
     function active(){return started&&!over&&!paused&&visible&&!document.hidden}
@@ -509,6 +521,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       paint();
     }
     function reset(){
+      releaseAll();pullAngle.clear();
       saveBest(true);previousBest=best;distance=protectedUntil=0;
       started=paused=over=false;wreck=null;end.hidden=true;
       for(const button of paddles)button.hidden=false;
@@ -519,17 +532,23 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       lastL=lastR=wallTime=-Infinity;impact=null;status.textContent='';
       terrain();sync();
     }
-    function hit(side){
+    function hit(side,strength=1,pull=null){
       if(over||wreck||paused)return;
       if(!started){started=true;sync()}
       advance(performance.now());
       if(over||wreck){paint();return}
-      if(side>=0){lastL=time;v+=82;w+=1.85;slide+=13}
-      if(side<=0){lastR=time;v+=82;w-=1.85;slide-=13}
+      const oar=side>0?yellow:pink;
+      if(pull===null){
+        if(side>=0)pullAngle.delete(yellow);
+        if(side<=0)pullAngle.delete(pink);
+      }else pullAngle.set(oar,pull);
+      if(side>=0){lastL=time;v+=82*strength;w+=1.85*strength;slide+=13*strength}
+      if(side<=0){lastR=time;v+=82*strength;w-=1.85*strength;slide-=13*strength}
       v=Math.min(v,340);w=clamp(w,-5,5);paint();
     }
     // Der Fluss behält seine Breite. Längere Tische zeigen mehr von der Strecke.
     function layout(){
+      releaseAll();
       const height=540*Math.max(innerWidth,innerHeight)/Math.min(innerWidth,innerHeight);
       const behind=Math.max(175,.26*height);
       map.setAttribute('viewBox','0 '+(740+behind-height)+' 540 '+height);
@@ -538,26 +557,65 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     }
     function togglePause(){
       if(!started||over||wreck)return;
-      paused=!paused;sync();
+      releaseAll();paused=!paused;sync();
     }
     const held=new Map();
     function release(id){
-      const button=held.get(id);held.delete(id);
-      if(button&&![...held.values()].includes(button))button.classList.remove('down');
+      const g=held.get(id);if(!g)return;
+      held.delete(id);
+      g.button.classList.remove('down');
+      g.button.style.removeProperty('--pull');
+      if(g.button.hasPointerCapture(id))g.button.releasePointerCapture(id);
+    }
+    function releaseAll(){for(const id of held.keys())release(id)}
+    // Nur die Bewegung zur äußeren Tischkante zählt. Die Strecke bestimmt
+    // den Impuls unabhängig davon, wie viele Ereignisse der Touchscreen liefert.
+    function stroke(g,e){
+      const pos=g.sign*e[g.axis];
+      if(pos<g.peak-g.returnDistance||(!g.amount&&pos<g.start)){
+        g.start=g.peak=pos;g.amount=0;
+        g.button.style.removeProperty('--pull');
+        return;
+      }
+      if(pos<=g.peak)return;
+      g.peak=pos;
+      const amount=clamp((pos-g.start-g.dead)/g.range,0,1);
+      const delta=amount-g.amount;
+      if(delta<=0)return;
+      g.amount=amount;
+      g.button.style.setProperty('--pull',(100*amount)+'%');
+      hit(g.side,1.4*delta,amount);
+    }
+    function move(e){
+      const g=held.get(e.pointerId);if(!g)return;
+      for(const sample of e.getCoalescedEvents?.()||[])stroke(g,sample);
+      stroke(g,e);
     }
     for(const [button,side] of [[paddles[0],1],[paddles[1],-1]]){
       button.addEventListener('pointerdown',e=>{
-        if(e.button!==0||held.has(e.pointerId))return;
-        e.preventDefault();held.set(e.pointerId,button);button.classList.add('down');
+        if(e.button!==0||paused||wreck||over||held.has(e.pointerId))return;
+        if([...held.values()].some(g=>g.button===button))return;
+        e.preventDefault();
+        // Die tatsächliche Lage der Taste berücksichtigt Hochformat und Seitenwechsel.
+        const r=button.getBoundingClientRect(),vertical=innerWidth>innerHeight;
+        const axis=vertical?'clientY':'clientX',width=vertical?r.height:r.width;
+        const sign=Math.sign(vertical?r.top+r.height/2-innerHeight/2:r.left+r.width/2-innerWidth/2);
+        const start=sign*e[axis],dead=Math.max(4,width*.025);
+        held.set(e.pointerId,{button,side,axis,sign,start,peak:start,amount:0,dead,
+          range:width*.54,returnDistance:Math.max(1.6*dead,width*.04)});
+        button.classList.add('down');
         try{button.setPointerCapture(e.pointerId)}catch{}
-        hit(side);
       });
       button.addEventListener('lostpointercapture',e=>release(e.pointerId));
-      button.addEventListener('keydown',e=>{if(e.repeat)e.preventDefault()});
-      button.addEventListener('click',e=>{if(e.detail===0&&!e.pointerType)hit(side)});
+      button.addEventListener('keydown',e=>{
+        if(e.key!=='Enter'&&e.key!==' ')return;
+        e.preventDefault();if(!e.repeat)hit(side);
+      });
     }
-    for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e=>release(e.pointerId));
-    window.addEventListener('blur',()=>{for(const id of held.keys())release(id)});
+    window.addEventListener('pointermove',move);
+    window.addEventListener('pointerup',e=>{move(e);release(e.pointerId)});
+    window.addEventListener('pointercancel',e=>release(e.pointerId));
+    window.addEventListener('blur',releaseAll);
     root.addEventListener('contextmenu',e=>e.preventDefault());
     window.addEventListener('keydown',e=>{
       if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
@@ -570,6 +628,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     const sideKey='river-rush.reverse.v1';
     try{root.classList.toggle('reverse',localStorage.getItem(sideKey)==='1')}catch{}
     q('#turn').addEventListener('click',()=>{
+      releaseAll();
       const reversed=root.classList.toggle('reverse');
       try{localStorage.setItem(sideKey,reversed?'1':'0')}catch{}
     });
@@ -587,6 +646,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     });
     window.addEventListener('resize',layout);
     document.addEventListener('visibilitychange',()=>{
+      releaseAll();
       visible=!document.hidden;
       if(!visible&&started&&!over&&!wreck)paused=true;
       sync();

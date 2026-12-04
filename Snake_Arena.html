@@ -26,16 +26,19 @@ svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-lin
 .tempo button{height:calc(60 * var(--u));border-radius:.55em;background:#1d2d48;color:#dde8ff;font-size:1.32em}
 .tempo button[aria-pressed=true]{background:#ffcf4b;color:#11172b;box-shadow:inset 0 0 0 2px #fff0aa}
 .north{transform:translate(-50%,-50%) rotate(180deg)}
-.south{top:79%}
+.tempo.north{top:25%}
+.south{top:75%}
 .seat{gap:calc(10 * var(--u));height:calc(162 * var(--u));transform:translate(-50%,-50%) rotate(var(--angle));color:var(--team)}
 .seat button{border:calc(3 * var(--u)) solid var(--team);border-radius:calc(20 * var(--u));background:linear-gradient(#22324a,#0c162d);color:var(--team);box-shadow:0 calc(5 * var(--u)) #030818,0 0 calc(16 * var(--u)) var(--aura)}
 .seat button.solid,.pad button.down{color:#071529;background:var(--team);box-shadow:inset 0 2px #fffa,0 calc(4 * var(--u)) #040919,0 0 calc(20 * var(--u)) var(--aura)}
 .seat .action,.seat .leave{display:grid;place-items:center;width:calc(212 * var(--u));height:calc(94 * var(--u))}
-.seat .leave{width:calc(76 * var(--u))}
-.seat .action.join{width:calc(164 * var(--u))}
-.seat .action.start{width:calc(142 * var(--u))}
-.join svg,.leave svg{stroke-width:3.5;width:calc(43 * var(--u))}
-.leave svg{width:calc(33 * var(--u))}
+.seat .action:is(.join,.start){display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.035em;width:calc(158 * var(--u));height:calc(158 * var(--u));border-radius:50%;font-size:calc(23 * var(--u));background:var(--team);color:var(--ink);border:calc(4 * var(--u)) solid #ffffffbf;box-shadow:inset 0 -.3em #25053d20,0 0 0 .2em var(--ink),0 .4em #030818,0 .6em .6em #03081870}
+.seat .action.start{background:#fffdf4;border:calc(8 * var(--u)) solid var(--team)}
+.action:is(.join,.start) svg{width:38%;height:38%;stroke-width:3.8}
+.action.start svg{fill:var(--team);stroke-width:1.7}
+.seat .leave{position:absolute;left:91%;top:15%;transform:translate(-50%,-50%);width:calc(58 * var(--u));height:calc(58 * var(--u));border-radius:50%;background:var(--ink);color:white;box-shadow:0 calc(4 * var(--u)) #030818}
+.leave svg{stroke-width:2.6}
+.seat :is(.join,.start,.leave):active{filter:brightness(1.2)}
 .pad{position:relative;width:calc(252 * var(--u));height:calc(158 * var(--u))}
 .pad button{position:absolute;display:grid;place-items:center;width:32%;height:48%;border-radius:calc(15 * var(--u));border-width:calc(2.5 * var(--u))}
 .pad button svg{width:52%;height:58%;stroke-width:3.2}
@@ -215,10 +218,10 @@ function ui(){
   const joined=roster.has(id),menu=phase==='lobby',team=teams[id];
   el.hidden=!menu&&!joined;leave.hidden=!menu||!joined;
   action.hidden=active();pad.hidden=!active()||!player(id)?.alive;out.hidden=!active()||!joined||player(id)?.alive;
-  const label=menu?(joined?'START':'+'):phase==='pause'?'WEITER':'REVANCHE';
-  action.className='action '+(menu?(joined?'solid start':'join'):'solid');
-  action.innerHTML=label==='+'?svg('M12 3v18M3 12h18'):label;
-  action.setAttribute('aria-label',team.name+' '+(label==='+'?'mitspielen':label));
+  const label=menu?(joined?'Start':'Mitspielen'):phase==='pause'?'WEITER':'REVANCHE';
+  action.className='action '+(menu?(joined?'start':'join'):'solid');
+  action.innerHTML=(menu?svg(joined?'M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z':'M12 4v16M4 12h16'):'')+label;
+  action.setAttribute('aria-label',team.name+' '+label);
  });
  mapOverlays();lights();draw();
 }

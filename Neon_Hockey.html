@@ -17,6 +17,16 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #cyan{left:12.1%;--team:#58edff;--rim:#0089ba;transform:translate(-50%,-50%) rotate(90deg)}
 #pink{left:87.9%;--team:#ff61bb;--rim:#bd246c;transform:translate(-50%,-50%) rotate(-90deg)}
 .ready[aria-disabled="true"]{background:#102233;color:var(--team);border-color:var(--team)}
+:root{--seat:min(22vh,17vw)}
+.ready.join{width:var(--seat);height:var(--seat);padding:0;letter-spacing:0;font-size:calc(.135 * var(--seat));border-width:calc(.025 * var(--seat));box-shadow:inset 0 -.9vh #25053d20,0 0 0 .6vh #101523,0 1.2vh var(--rim)}
+.ready.join[aria-disabled="false"]{padding-top:calc(.36 * var(--seat))}
+.ready.join[aria-disabled="false"]::before,.ready.join[aria-disabled="false"]::after,.leave::before,.leave::after{content:"";position:absolute;top:35%;left:50%;width:31%;height:6%;background:currentColor;border-radius:1vh;transform:translate(-50%,-50%)}
+.ready.join[aria-disabled="false"]::after{transform:translate(-50%,-50%) rotate(90deg)}
+.ready.join[aria-disabled="true"]{background:#fffaf0;color:#101523;border-width:calc(.05 * var(--seat))}
+.leave{top:calc(50% + .41 * var(--seat));left:calc(12.1% + .35 * var(--seat));width:max(44px,calc(.36 * var(--seat)));aspect-ratio:1;padding:0;border-radius:50%;background:#101523;border:.45vh solid #58edff;box-shadow:0 .4vh #101523}
+#pink+.leave{top:calc(50% - .41 * var(--seat));left:calc(87.9% - .35 * var(--seat));border-color:#ff61bb}
+.leave::before,.leave::after{top:50%;width:55%;height:8%;transform:translate(-50%,-50%) rotate(45deg)}
+.leave::after{transform:translate(-50%,-50%) rotate(-45deg)}
 .tool{top:92%;left:50%;width:min(7.8vh,5.3vw);aspect-ratio:1;border:1px solid #52607a;border-radius:50%;background:#14203a}
 .tool svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #home{left:calc(50% - min(18.5vh,14vw))}
@@ -34,8 +44,8 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
 </head>
 <body>
 <canvas id="game" aria-label="Neon Hockey – Airhockey für zwei Spieler. Cyan links, Magenta rechts."></canvas>
-<button class="ready" id="cyan">BEREIT</button>
-<button class="ready" id="pink">BEREIT</button>
+<button class="ready" id="cyan">Mitspielen</button><button class="leave" hidden aria-label="Platz Cyan verlassen"></button>
+<button class="ready" id="pink">Mitspielen</button><button class="leave" hidden aria-label="Platz Pink verlassen"></button>
 <nav id="games" aria-label="Spieleauswahl"><a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a>
 <a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a></nav>
 <button class="tool" id="home" aria-label="Hauptmenü" title="Hauptmenü" hidden><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg></button>
@@ -116,11 +126,21 @@ function serve(){
  G.pucks=[createPuck(W/2,A.cy,0,0)];const a=rand(-.38,.38),speed=650*match.pace*(G.turboUntil>G.time?1.42:1);G.pucks[0].vx=Math.cos(a)*speed*G.serveDirection;G.pucks[0].vy=Math.sin(a)*speed;
 }
 const sideButtons=[$('cyan'),$('pink')],ready=[false,false];
+const leaveButtons=sideButtons.map((b,i)=>{
+ const x=b.nextElementSibling;
+ function leave(){if(G.state==='attract'&&ready[i]){ready[i]=false;syncScreens()}}
+ x.onpointerdown=e=>{if(e.button===0){e.preventDefault();leave()}};
+ x.onclick=e=>{if(!e.detail)leave()};
+ return x;
+});
 function syncScreens(){
- const live=isActive(),label=G.state==='over'?'REVANCHE':G.state==='paused'?'WEITER':'BEREIT';
+ const live=isActive(),label=G.state==='over'?'REVANCHE':G.state==='paused'?'WEITER':'Mitspielen';
  sideButtons.forEach((b,i)=>{
+  const joining=G.state==='attract';
+  b.classList.toggle('join',joining);
+  leaveButtons[i].hidden=!joining||!ready[i];
   b.hidden=live;
-  b.textContent=ready[i]?'✓':label;
+  b.textContent=ready[i]?(joining?'Bereit':'✓'):label;
   b.setAttribute('aria-disabled',String(ready[i]));
   b.setAttribute('aria-label',NAMES[i]+' '+(ready[i]?'bestätigt':label));
  });

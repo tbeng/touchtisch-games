@@ -27,10 +27,23 @@ button:disabled{cursor:default}
 .toolbar a svg{width:3vh}
 .square{width:7.2vh;height:7.2vh;padding:1.55vh}
 .fullscreen svg,[data-action=turn] svg,.undo svg,.primary svg:has([href="#rotate"]){fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.options{display:flex;align-items:center;gap:1.45vh;color:var(--cream);font-size:3.4vh;text-shadow:0 .29vh var(--ink)}
-.options span{margin-right:1vh}
-.options button{width:8vh;height:7.6vh;background:#5a1e2b;border-color:var(--ink);font-size:4vh}
-.options [aria-pressed=true]{background:var(--yellow);color:var(--ink);transform:translateY(-.35vh);box-shadow:0 .95vh var(--ink)}
+
+.place{--d:min(19vw,27vh);--dark:#19213b;position:absolute;left:5%;bottom:5%;width:var(--d);height:var(--d);z-index:2}
+.place.right{left:auto;right:5%}
+.place.top{bottom:auto;top:5%;transform:rotate(180deg)}
+.place button{display:flex;align-items:center;justify-content:center;min-width:0;padding:0;border-radius:50%;font:1000 calc(var(--d)*.146)/1 Arial,sans-serif;color:var(--dark)}
+.place .seat{width:100%;height:100%;flex-direction:column;gap:.035em;background:var(--c);border:.55vh solid #ffffffbf;box-shadow:inset 0 -1vh #25053d20,0 0 0 .65vh var(--dark),0 1.3vh #100f25,0 2vh 2vh #100f2566}
+.place svg{width:38%;height:38%;fill:none;stroke:currentColor;stroke-width:3.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.place .seat.ready{background:#fffaf0;border:1.1vh solid var(--c)}
+.place .ready svg{fill:var(--c);stroke-width:1.7}
+.place .exit{position:absolute;left:91%;top:15%;transform:translate(-50%,-50%);width:max(44px,6.6vh);height:max(44px,6.6vh);color:white;background:var(--dark);border:.44vh solid var(--c);box-shadow:0 .44vh #100f25}
+.place .exit svg{width:58%;height:58%;stroke-width:2.6}
+.place .exit[hidden]{display:none}
+
+#menu .brand{width:48vw;height:55vh}
+#menu .toolbar{left:29%;right:29%}
+#menu .place{left:7%}
+#menu .place.right{left:auto;right:7%}
 .primary{background:var(--yellow);font-size:4.1vh;font-weight:1000;letter-spacing:.035em;height:10vh;min-width:38vh;border-radius:6vh;gap:1.8vh;padding:0 3vh;box-shadow:0 .75vh var(--ink),inset 0 .55vh #fff19e,inset 0 -.65vh #ef9821}
 .primary svg{width:3.4vh}
 #table,#memory,#end{position:absolute;inset:0}
@@ -293,10 +306,7 @@ button:disabled{cursor:default}
    <use href="#letters" stroke-width="2"/>
   </g>
  </svg>
- <div class="options" role="group" aria-label="Spielerzahl"><span>Spieler</span>
-  <button data-count="1">1</button><button data-count="2">2</button><button data-count="3">3</button><button data-count="4">4</button>
- </div>
- <button class="primary" data-action="start" id="start"><svg viewBox="0 0 24 24"><use href="#play"/></svg>START</button>
+
 </main>
 <main id="table" hidden>
  <div class="side north"></div><div class="side south"></div>
@@ -347,16 +357,37 @@ function ingredient(k){
 function hearts(p){
  return '<span class="hearts" aria-label="'+p.lives+' Leben">'+[0,1,2].map(i=>icon('heart','0 0 32 32',i<p.lives?'':'lost')).join('')+'</span>';
 }
-function select(n){
- count=n;
- document.querySelectorAll('[data-count]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.count===n)));
+
+const joined=new Set();
+const places=teams.map((team,i)=>{
+ const box=document.createElement('div');
+ box.className='place'+(i%2?' right':'')+(i>=2?' top':'');
+ box.style.setProperty('--c',team);
+ const seat=document.createElement('button'),exit=document.createElement('button');
+ seat.className='seat';exit.className='exit';
+ exit.setAttribute('aria-label','Platz '+(i+1)+' verlassen');
+ exit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+ box.append(seat,exit);document.getElementById('menu').append(box);
+ seat.dataset.seat=exit.dataset.seat=i;
+ return {seat,exit};
+});
+function refreshPlaces(){
+ places.forEach(({seat,exit},i)=>{
+  const yes=joined.has(i);
+  const label=yes?'Start':'Mitspielen';
+  seat.classList.toggle('ready',yes);exit.hidden=!yes;
+  seat.setAttribute('aria-label',label+' · Platz '+(i+1));
+  const path=yes?'M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z':'M12 4v16M4 12h16';
+  seat.innerHTML=('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>')+label;
+ });
 }
+refreshPlaces();
 function screen(next){
  clearDrags();cancelAnimationFrame(frame);lastTick=-1;phase=next;
  for(const id of ['menu','table','memory','end']){
   const el=$('#'+id);
   el.hidden=id!==(next==='build'||next==='review'?'table':next);
-  if(id!=='menu')el.classList.toggle('reverse',$('#menu').classList.contains('reverse'));
+  if(id!=='menu')el.classList.toggle('reverse',$('#menu').classList.contains('reverse')!==(count===1&&players[0]?.seat>=2));
  }
  // Remove the order entirely while players build, including its accessible description.
  if(next!=='memory')$('#memory').replaceChildren();
@@ -366,7 +397,8 @@ function screen(next){
  });
 }
 function start(){
- players=Array.from({length:count},(_,i)=>({i,lives:3,wins:0}));
+ count=joined.size;
+ players=[...joined].sort().map((seat,i)=>({i,seat,lives:3,wins:0}));
  round=0;nextRound();
 }
 function order(n){
@@ -427,10 +459,10 @@ function build(){
  for(const p of players){
   const el=document.createElement('section');
   el.className='station'+(p.active?'':' out');
-  el.dataset.player=p.i;el.style.setProperty('--team',teams[p.i]);
+  el.dataset.player=p.i;el.style.setProperty('--team',teams[p.seat]);
   el.setAttribute('aria-label','Spieler '+(p.i+1));
   el.innerHTML='<div class="counter"><div class="score"></div><div class="plate"></div><div class="controls"></div></div><div class="tray"></div>';
-  $(p.i<Math.ceil(count/2)?'.south':'.north').append(el);
+  if(count===1||p.seat<2)$('.south').append(el);else $('.north').prepend(el);
   p.el=el;
   if(p.active){
    el.querySelector('.tray').innerHTML=Object.keys(names).map(ingredient).join('');
@@ -551,7 +583,7 @@ function comparisonCard(p,markSide){
  const card=document.createElement('section');
  card.className='comparison'+(p?'':' original');
  if(p){
-  card.dataset.player=p.i;card.style.setProperty('--team',teams[p.i]);
+  card.dataset.player=p.i;card.style.setProperty('--team',teams[p.seat]);
  }
  card.innerHTML='<div class="score">'+(p?'Spieler '+(p.i+1):'★ Original ★')+'</div>'+
   diagram(p,markSide)+'<div class="verdict">'+(p?(p.time===null?'Zeit um':seconds(p.time)):'Runde '+round)+'</div>';
@@ -559,7 +591,7 @@ function comparisonCard(p,markSide){
 }
 function arrangeComparison(){
  for(const side of document.querySelectorAll('.side:not([hidden])')){
-  if(count===1&&side.classList.contains('north'))continue;
+  if(!side.querySelector(".station"))continue;
   const group=players.filter(p=>p.active&&side.contains(p.el));
   const origins=group.map(p=>p.el.querySelector('.dock').getBoundingClientRect());
   const right=group.map(p=>p.el.previousElementSibling!==null);
@@ -665,7 +697,13 @@ function fullscreen(){
 }
 function act(b,at){
  if(!b||b.disabled||!b.isConnected||b.closest('[hidden]'))return;
- if(b.dataset.count){select(+b.dataset.count);return}
+ if(b.dataset.seat!==undefined){
+  const i=+b.dataset.seat;
+  if(b.classList.contains('exit'))joined.delete(i);
+  else if(joined.has(i)){start();return}
+  else joined.add(i);
+  refreshPlaces();return;
+ }
  const action=b.dataset.action;
  if(action==='turn')$('#menu').classList.toggle('reverse');
  else if(action==='start')start();
@@ -727,6 +765,6 @@ window.addEventListener('blur',()=>clearDrags());
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)act(b,e.timeStamp)});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('fullscreenchange',fullscreen);
-select(count);fullscreen();
+fullscreen();
 </script>
 </body></html>

@@ -14,12 +14,22 @@ button{position:fixed;display:grid;place-items:center;transform:translate(-50%,-
 #blue{left:12.1%;--team:#46ecff;--rim:#0089ba;transform:translate(-50%,-50%) rotate(90deg)}
 #pink{left:87.9%;--team:#ff73bc;--rim:#bd246c;transform:translate(-50%,-50%) rotate(-90deg)}
 .ready[aria-disabled="true"]{background:#102233;color:var(--team);border-color:var(--team)}
+:root{--seat:min(22vh,17vw)}
+.ready.join{width:var(--seat);height:var(--seat);padding:0;letter-spacing:0;font-size:calc(.135 * var(--seat));border-width:calc(.025 * var(--seat));box-shadow:inset 0 -.9vh #25053d20,0 0 0 .6vh #101523,0 1.2vh var(--rim)}
+.ready.join[aria-disabled="false"]{padding-top:calc(.36 * var(--seat))}
+.ready.join[aria-disabled="false"]::before,.ready.join[aria-disabled="false"]::after,.leave::before,.leave::after{content:"";position:absolute;top:35%;left:50%;width:31%;height:6%;background:currentColor;border-radius:1vh;transform:translate(-50%,-50%)}
+.ready.join[aria-disabled="false"]::after{transform:translate(-50%,-50%) rotate(90deg)}
+.ready.join[aria-disabled="true"]{background:#fffaf0;color:#101523;border-width:calc(.05 * var(--seat))}
+.leave{top:calc(50% + .41 * var(--seat));left:calc(12.1% + .35 * var(--seat));width:max(44px,calc(.36 * var(--seat)));aspect-ratio:1;padding:0;border-radius:50%;background:#101523;border:.45vh solid #46ecff;box-shadow:0 .4vh #101523}
+#pink+.leave{top:calc(50% - .41 * var(--seat));left:calc(87.9% - .35 * var(--seat));border-color:#ff73bc}
+.leave::before,.leave::after{top:50%;width:55%;height:8%;transform:translate(-50%,-50%) rotate(45deg)}
+.leave::after{transform:translate(-50%,-50%) rotate(-45deg)}
 .tool{top:92%;left:50%;width:min(7.8vh,5.3vw);aspect-ratio:1;border:1px solid #52607a;border-radius:50%;background:#14203a}
 .tool svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #home{left:calc(50% - min(18.5vh,14vw))}
 #pause{left:calc(50% + min(18.5vh,14vw))}
-.modes{position:fixed;top:50%;left:20%;transform:translate(-50%,-50%) rotate(90deg);display:flex;gap:.65vh;padding:.75vh;background:#070f20f5;border:1px solid #52607a;border-radius:2vh;box-shadow:0 5px 20px #0008}
-.modes.pink{left:80%;transform:translate(-50%,-50%) rotate(-90deg)}
+.modes{position:fixed;top:50%;left:27%;transform:translate(-50%,-50%) rotate(90deg);display:flex;gap:.65vh;padding:.75vh;background:#070f20f5;border:1px solid #52607a;border-radius:2vh;box-shadow:0 5px 20px #0008}
+.modes.pink{left:73%;transform:translate(-50%,-50%) rotate(-90deg)}
 .modes button{position:static;transform:none;width:min(22vh,15vw);height:min(8.5vh,5.1vw);border-radius:1.3vh;background:#192741;color:#d6e2f5;font-size:min(2.9vh,1.85vw)}
 .modes button[aria-pressed=true]{color:#10172a;background:#ffdc60}
 button[aria-label="Hauptmenü"]{border-radius:50%;background:#14203a;color:white;border:2px solid #a7bfda}
@@ -31,7 +41,7 @@ button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2
 .games:active{background:#315278}
 </style>
 <canvas aria-label="Mole Rush – Maulwurfduell für zwei Spieler"></canvas>
-<button class="ready" id="blue">BEREIT</button><button class="ready" id="pink">BEREIT</button>
+<button class="ready" id="blue">Mitspielen</button><button class="leave" hidden aria-label="Platz Blau verlassen"></button><button class="ready" id="pink">Mitspielen</button><button class="leave" hidden aria-label="Platz Pink verlassen"></button>
 <div class="modes" role="group" aria-label="Schwierigkeit Blau"></div>
 <div class="modes pink" role="group" aria-label="Schwierigkeit Pink"></div>
 <nav id="games" aria-label="Spieleauswahl"><a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a>
@@ -242,6 +252,13 @@ for(const group of selectors)levels.forEach((name,i)=>{
  };
  group.append(button);
 });
+const leaveButtons=buttons.map((b,i)=>{
+ const x=b.nextElementSibling;
+ function leave(){if(state==='idle'&&ready[i]){ready[i]=false;sync()}}
+ x.onpointerdown=e=>{if(e.button===0){e.preventDefault();leave()}};
+ x.onclick=e=>{if(!e.detail)leave()};
+ return x;
+});
 function sync(){
  const running=state==='play'||state==='count';
  for(const group of selectors){
@@ -249,8 +266,11 @@ function sync(){
   Array.from(group.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===difficulty)));
  }
  buttons.forEach((b,i)=>{
+  const joining=state==='idle';
+  b.classList.toggle('join',joining);
+  leaveButtons[i].hidden=!joining||!ready[i];
   b.hidden=running;b.setAttribute('aria-disabled',String(ready[i]));
-  b.textContent=ready[i]?'✓':state==='over'?'REVANCHE':state==='paused'?'WEITER':'BEREIT';
+  b.textContent=ready[i]?(joining?'Bereit':'✓'):state==='over'?'REVANCHE':state==='paused'?'WEITER':'Mitspielen';
   b.setAttribute('aria-label',(i?'Pink ':'Blau ')+b.textContent);
  });
  $('pause').hidden=!running;

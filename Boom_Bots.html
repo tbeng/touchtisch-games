@@ -20,12 +20,18 @@ svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-linejoin:round;str
 .seat{position:fixed;display:flex;align-items:center;justify-content:center;gap:calc(1.6 * var(--u));transform:translate(-50%,-50%) rotate(var(--angle));font-size:var(--u);color:var(--c)}
 .seat button{display:flex;align-items:center;justify-content:center}
 .pick,.leave,.drop,.pad{border:.35em solid var(--c);background:linear-gradient(#242644,#11132d);box-shadow:0 .6em 0 var(--shade),0 1em .2em #070718,0 0 2em var(--glow),inset 0 .15em #ffffff3d}
-.pick,.leave{height:10em;border-radius:2.4em;margin-bottom:.6em}
+.pick{height:10em;border-radius:1.6em;margin-bottom:.6em;border-width:.32em}
 .pick{min-width:29em;padding:0 2.05em 0 1em;gap:1em}
 .pick span,.status b{font:1000 3.15em/1 'Arial Black',Arial,sans-serif;text-transform:uppercase;letter-spacing:.025em}
-.pick canvas{width:8.6em;height:8.6em}
 .pick svg{width:3.2em;height:3.2em;stroke-width:3.4}
-.leave{width:8em}
+.pick.place{width:19em;height:19em;min-width:0;padding:0;margin:0;flex-direction:column;gap:.1em;border-radius:50%;background:var(--c);color:var(--ink);border:.46em solid #ffffffbf;box-shadow:inset 0 -.85em #25053d20,0 0 0 .55em var(--ink),0 1.1em #060717,0 1.75em 1.7em #1f084e70}
+.pick.place span{font:bold 2.77em/1 Arial,sans-serif;text-transform:none;letter-spacing:normal}
+.pick.place small{font:bold 1.55em/1.3 Arial,sans-serif}
+.pick.place svg{width:38%;height:38%;stroke-width:3.8}
+.pick.place.ready{background:#fffdf4;border:.93em solid var(--c)}
+.pick.place.ready svg{fill:var(--c);stroke-width:1.7}
+.leave{position:absolute;left:91%;top:15%;transform:translate(-50%,-50%);width:6em;height:6em;border-radius:50%;background:var(--ink);color:white;box-shadow:0 .4em #060717}
+.leave svg{stroke-width:2.6}
 .pick.ready,.drop{background:linear-gradient(var(--light),var(--c) 44%,var(--c) 76%,var(--mid));color:var(--ink)}
 .pick:active,.leave:active,.drop.pressed{translate:0 .45em;box-shadow:inset 0 .5em 1.2em #080c2859,0 0 2.5em var(--glow)}
 .pad,.drop{height:var(--control);margin-bottom:.5em}
@@ -44,9 +50,6 @@ svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-linejoin:round;str
 .stars i.won{background:var(--gold)}
 .clock{position:fixed;font:900 calc(3.1 * var(--u)) Consolas,monospace;letter-spacing:.06em;color:#ffd962;transform:translate(-50%,-50%) rotate(var(--a))}
 #announce{position:fixed;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-.pick,.leave{border-radius:1.6em;border-width:.32em}
-.pick:not(.ready){background:linear-gradient(#313253,#15162c 62%);box-shadow:inset 0 .28em #ffffff25,0 .65em var(--shade),0 1em .15em #060717}
-.pick canvas{width:8em;height:8em}
 .drop{box-shadow:inset 0 .45em .2em #ffffff6e,inset 0 -.45em var(--mid),0 .55em var(--shade),0 .85em .2em #020618}
 body.ingame .tool{width:calc(6.2 * var(--u));top:calc(.65 * var(--u));bottom:auto}
 body.ingame #home,body.ingame #pause{top:auto;bottom:calc(.65 * var(--u))}
@@ -828,7 +831,7 @@ function backdrop(){
    if(i%7===0)spark(x,y,r*2.3,4,i%2?gold:'#e1dfff',null,1,.1,.24);
    else rect(x,y,r,r,'#c5b4ff85');
   }
-  const w=Math.min(width*.69,height*1.05);
+  const w=Math.min(width*.65,height*.89);
   c.drawImage(marquee,-w/2,-w*.27,w,w/2);
   transform(0,w*.23+4*u,u);
   for(const side of [-1,1]){
@@ -874,8 +877,8 @@ function layout(){
  const cell=Math.min((height-2*rim)/H,(width-2*rim)/W*1.14);
  const bw=Math.min(width-2*rim,W*cell*1.12),bh=H*cell;
  board={x:(width-bw)/2,y:(height-bh)/2,cell,bw,bh};
- const h=mode==='menu'?Math.min(height*.12,13*u):Math.min(12*u,board.y/2);
- const w=mode==='menu'?Math.min(width*.075,15*u):Math.min(13*u,board.x/2);
+ const h=mode==='menu'?12*u:Math.min(12*u,board.y/2);
+ const w=mode==='menu'?12*u:Math.min(13*u,board.x/2);
  const coords=[[width/2,height-h],[w,height/2],[width/2,h],[width-w,height/2]];
  places.forEach((el,i)=>locate(el,...coords[i],teams[i].angle));
  locate(clocks[0],width/2,h,180);locate(clocks[1],width/2,height-h);
@@ -1014,11 +1017,25 @@ function button(parent,cls,name,fn){
  const b=document.createElement('button');b.className=cls;b.setAttribute('aria-label',name);
  if(fn)b.onclick=fn;parent.append(b);return b;
 }
-function action(el,id,text,fn,ready=true){
- const b=button(el,'pick'+(ready?' ready':''),teams[id].name+' – '+text,fn);
- if(mode==='menu')b.append(face(id));
+function action(el,id,text,fn){
+ const b=button(el,'pick ready',teams[id].name+' – '+text,fn);
  const s=document.createElement('span');s.textContent=text;b.append(s);
- b.insertAdjacentHTML('beforeend',ready?playIcon:icon('M12 4v16M4 12h16'));
+ b.insertAdjacentHTML('beforeend',playIcon);
+}
+function chooseSeat(el,id){
+ const ready=joined.has(id),solo=ready&&joined.size===1;
+ function choice(cls,label,html,fn){
+  const b=button(el,cls,teams[id].name+' – '+label,e=>{if(!e.detail)fn()});
+  b.innerHTML=html;
+  b.onpointerdown=e=>{if(e.button===0){e.preventDefault();fn()}};
+ }
+ const label=ready?'Start':'Mitspielen';
+ const symbol=icon(ready?'M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z':'M12 4v16M4 12h16');
+ choice('pick place'+(ready?' ready':''),solo?'Solo gegen Bots':label,
+  symbol+'<span>'+label+'</span>'+(solo?'<small>Solo gegen Bots</small>':''),()=>{
+   if(ready)round(true);else{joined.add(id);refresh()}
+  });
+ if(ready)choice('leave','Abmelden',icon('M6 6l12 12M6 18 18 6'),()=>{joined.delete(id);refresh()});
 }
 function round(reset){
  if(reset)wins.fill(0);
@@ -1054,14 +1071,7 @@ function refresh(){
  for(const clock of clocks)clock.hidden=mode!=='play';
  places.forEach((el,id)=>{
   el.replaceChildren();
-  if(mode==='menu'){
-   if(!joined.has(id))action(el,id,'Mitspielen',()=>{joined.add(id);refresh()},false);
-   else{
-    action(el,id,joined.size===1?'Solo gegen Bots':'Start',()=>round(true));
-    button(el,'leave',teams[id].name+' – Abmelden',()=>{joined.delete(id);refresh()}).innerHTML=icon('M6 6l12 12M6 18 18 6');
-   }
-   return;
-  }
+  if(mode==='menu'){chooseSeat(el,id);return}
   const p=g.players.find(p=>p.id===id);if(!p)return;
   if(mode==='result'||paused){
    addScore(el,p);

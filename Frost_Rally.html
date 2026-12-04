@@ -128,13 +128,14 @@ function finish(winners,subtitle=''){
 function pause(){if(phase==='play'||phase==='count'){previous=phase;phase='pause';held.clear()}}
 function resume(){phase=previous;held.clear();awake();acc=0;last=0}
 function pressed(i,k){for(const p of held.values())if(p.i===i&&p.k===k)return true;return false}
-function zone(x,y,w,h,fn){
- const m=c.getTransform().inverse();zones.push({x,y,w,h,m,fn})
+function zone(x,y,w,h,fn,r=0){
+ const m=c.getTransform().inverse();zones.push({x,y,w,h,m,fn,r})
 }
+function circleZone(x,y,r,fn){zone(x,y,2*r,2*r,fn,r)}
 function hit(x,y,e){
  for(let j=zones.length-1;j>=0;j--){
   const z=zones[j],m=z.m,X=m.a*x+m.c*y+m.e,Y=m.b*x+m.d*y+m.f;
-  if(Math.abs(X-z.x)<=z.w/2&&Math.abs(Y-z.y)<=z.h/2){z.fn(e);render();return}
+  if(z.r?hyp(X-z.x,Y-z.y)<=z.r:Math.abs(X-z.x)<=z.w/2&&Math.abs(Y-z.y)<=z.h/2){z.fn(e);render();return}
  }
 }
 function control(p,k,x,y,w,h,draw,enabled=true){
@@ -1229,16 +1230,21 @@ const G={
   round++
  },
  lobbySeat(s){
-  if(!roster.includes(s.i)){
-   pedal(0,154,s.col,false);line(-15,0,15,0,s.col,6);line(0,-15,0,15,s.col,6);
-   zone(0,0,182,102,()=>{roster.push(s.i);})
-  }else{
-   pedal(-45,140,s.col,true);txt('START',-45,4,30,'#101523',950);
-   zone(-45,0,148,100,start);
-   pedal(77,68,s.col,false);
-   line(67,-10,87,10,s.col,4);line(67,10,87,-10,s.col,4);
-   zone(77,0,88,100,()=>{roster=roster.filter(i=>i!==s.i)})
-  }
+  const joined=roster.includes(s.i),ink='#101523',paper='#fffaf0';
+  local(0,-26,0,()=>{
+   dot(0,6,93,ink);
+   dot(0,0,90,ink);
+   dot(0,0,82,joined?paper:s.col,joined?s.col:'#ffffffbf',joined?9:4);
+   if(joined)poly([[-15,-48],[25,-23],[-15,2]],s.col,ink,4);
+   else{line(-22,-23,22,-23,ink,10);line(0,-45,0,-1,ink,10)}
+   txt(joined?'Start':'Mitspielen',0,27,25,ink,950,'Arial',136);
+   circleZone(0,0,90,joined?start:()=>roster.push(s.i));
+   if(joined){
+    dot(75,-64,34,ink,s.col,5);
+    line(65,-74,85,-54,paper,5);line(65,-54,85,-74,paper,5);
+    circleZone(75,-64,42,()=>{roster=roster.filter(i=>i!==s.i)})
+   }
+  })
  },
  lights(){
   const go=phase==='play',n=go?0:Math.ceil(count),col=go?'#70ff9b':'#ff5349';

@@ -29,9 +29,21 @@ body.playing #full{right:1vh}
 body.solo :is(#home,#full){top:30%}
 #actions button{position:fixed;left:50%;transform:translateX(-50%);bottom:9.5vh;min-width:25vw}
 #actions button+button{top:9.5vh;transform:translateX(-50%) rotate(180deg)}
+button[aria-label="Hauptmenü"]{border-radius:50%;background:#14203a;color:white;border:2px solid #a7bfda}
+button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
+.games{position:absolute;z-index:4;bottom:2vmin;left:2vmin;display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:2.85em;padding:0 .85em;border:2px solid #a7bfda;border-radius:2em;background:#14203a;color:white;text-decoration:none;white-space:nowrap;font:700 clamp(15px,2.55vmin,64px)/1 Arial,sans-serif;box-shadow:0 .15em .35em #0005;pointer-events:auto}
+.games+.games{inset:2vmin 2vmin auto auto;transform:rotate(180deg)}
+.games svg{width:1.22em;height:1.22em;fill:currentColor;stroke:none}
+.games:focus-visible{outline:3px solid white;outline-offset:3px}
+.games:active{background:#315278}
+.games{left:5vw}
+.games+.games{right:5vw}
 </style>
 <div id="soloArt" hidden aria-hidden="true"></div><canvas aria-label="Ubongo Spielflächen"></canvas>
 <section id="menu">
+<nav id="games" aria-label="Spieleauswahl"><a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a>
+<a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a></nav>
+
 <div id="art"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 340" role="img" aria-label="Ubongo" width="1400" height="340">
  <defs>
   <linearGradient id="ubGold" x2="0" y2="1">
@@ -104,7 +116,7 @@ body.solo :is(#home,#full){top:30%}
 <button id="start" class="gold">SPIEL STARTEN</button>
 </section>
 <button id="full" aria-label="Vollbild"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
-<button hidden class="nav" id="home" aria-label="Hauptmenü"><svg viewBox="0 0 24 24"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg></button>
+<button hidden class="nav" id="home" aria-label="Hauptmenü"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg></button>
 <div id="actions" hidden><button class="gold"></button><button class="gold"></button></div>
 <script>
 'use strict';

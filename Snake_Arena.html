@@ -19,9 +19,8 @@ svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-lin
 #home,#pause{top:92%}
 #home{left:calc(50% - min(18.5vh,14vw))}
 #pause{left:calc(50% + min(18.5vh,14vw))}
-#full,#sound{width:calc(61 * var(--u));border-radius:25%}
+#full{width:calc(61 * var(--u));border-radius:25%}
 #full{left:calc(42 * var(--u));top:calc(42 * var(--u))}
-#sound{right:calc(12 * var(--u));bottom:calc(12 * var(--u));transform:none}
 .tempo{left:50%;top:21%;display:grid;grid-template-columns:repeat(3,1fr);gap:.55em;padding:.65em;width:calc(410 * var(--u));border:1px solid var(--rim);border-radius:1.2em;background:#0b1328f7;box-shadow:0 .3em #040815;color:#ebf4ff;text-align:center;font:bold calc(17 * var(--u)) Arial,sans-serif;letter-spacing:.18em}
 .tempo span{grid-column:1/-1}
 .tempo button{height:calc(60 * var(--u));border-radius:.55em;background:#1d2d48;color:#dde8ff;font-size:1.32em}
@@ -50,6 +49,13 @@ svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-lin
 .playing :is(.pad button,.tool,.out){opacity:.9;transition:opacity 100ms}
 .playing .out{background:#071529;border-radius:.4em;padding:.22em .48em}
 .playing :is(.pad button,.tool,.out).overlap{opacity:.28;transition:none}
+button[aria-label="Hauptmenü"]{border-radius:50%;background:#14203a;color:white;border:2px solid #a7bfda}
+button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
+.games{position:absolute;z-index:4;bottom:2vmin;left:2vmin;display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:2.85em;padding:0 .85em;border:2px solid #a7bfda;border-radius:2em;background:#14203a;color:white;text-decoration:none;white-space:nowrap;font:700 clamp(15px,2.55vmin,64px)/1 Arial,sans-serif;box-shadow:0 .15em .35em #0005;pointer-events:auto}
+.games+.games{inset:2vmin 2vmin auto auto;transform:rotate(180deg)}
+.games svg{width:1.22em;height:1.22em;fill:currentColor;stroke:none}
+.games:focus-visible{outline:3px solid white;outline-offset:3px}
+.games:active{background:#315278}
 </style>
 </head>
 <body>
@@ -57,7 +63,8 @@ svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-lin
 <div class="tempo north" role="group" aria-label="Tempo oben"><span>TEMPO</span></div>
 <div class="tempo south" role="group" aria-label="Tempo unten"><span>TEMPO</span></div>
 <button class="tool" id="full" aria-label="Vollbild"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
-<button class="tool" id="sound" aria-label="Ton" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg></button>
+<nav id="games" aria-label="Spieleauswahl"><a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a>
+<a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a></nav>
 <button class="tool" id="home" aria-label="Hauptmenü" hidden><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg></button>
 <button class="tool" id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></svg></button>
 <script>
@@ -163,7 +170,7 @@ const $=id=>document.getElementById(id),canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false}),back=document.createElement('canvas');
 const pickers=[...document.querySelectorAll('.tempo')],touches=new Map(),roster=new Set();
 let c=ctx,W,H,S,U,board,positions,game=null,phase='lobby',beforePause,tempo=1;
-let elapsed=0,countdown=0,age=0,last=0,fx=[],lock=0,first=true,wake,audio,sound=false,best=0;
+let elapsed=0,countdown=0,age=0,last=0,fx=[],lock=0,first=true,wake,best=0;
 try{best=Number(localStorage.getItem('snakeArenaBest'))||0}catch{}
 const svg=path=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
 function button(parent,label,html,fn,cls=''){
@@ -202,6 +209,7 @@ const active=()=>phase==='play'||phase==='count';
 function ui(){
  document.body.classList.toggle('playing',active());
  for(const group of pickers)group.hidden=phase!=='lobby';
+ $('games').hidden=phase!=='lobby';
  $('home').hidden=phase==='lobby'&&!roster.size;$('pause').hidden=!active();
  seats.forEach(({el,action,leave,pad,out},id)=>{
   const joined=roster.has(id),menu=phase==='lobby',team=teams[id];
@@ -226,7 +234,7 @@ function lights(){
 }
 function act(id,e){
  if(phase==='lobby'&&!roster.has(id)){
-  roster.add(id);tone(460+id*64);ui();awake();
+  roster.add(id);ui();awake();
   if(first&&e.type==='pointerdown')autoFull=e.pointerId;
  }else if(phase==='lobby'||(phase==='over'&&performance.now()>=lock))start();
  else if(phase==='pause')resume();
@@ -237,7 +245,7 @@ function start(){
  touches.clear();fx=[];elapsed=age=0;countdown=3000;last=performance.now();
  const rows=24,cols=Math.max(24,Math.round(rows*(W-24*U)/(H-24*U)));
  game=arena([...roster],cols,rows);
- phase='count';resize();refill(game);updateOverlaps();draw();awake();tone(430);
+ phase='count';resize();refill(game);updateOverlaps();draw();awake();
 }
 function pause(){if(active()){beforePause=phase;phase='pause';touches.clear();ui()}}
 function resume(){if(phase==='pause'){last=performance.now();phase=beforePause;ui();awake()}}
@@ -245,8 +253,7 @@ function tick(){
  const events=advance(game);
  for(const event of events){
   fx.push({...event,at:age});
-  if(event.type==='eat')tone(660+event.id*60,.12,1050);
-  else{player(event.id).crashedAt=age;tone(170,.28,45)}
+  if(event.type==='crash')player(event.id).crashedAt=age;
  }
  if(game.done){
   phase='over';touches.clear();lock=performance.now()+600;
@@ -254,7 +261,6 @@ function tick(){
    best=Math.max(best,game.players[0].score);
    try{localStorage.setItem('snakeArenaBest',String(best))}catch{}
   }
-  if(game.winner!==null)tone(520,.36,1040);
  }
  if(events.some(e=>e.type==='crash')||game.done)ui();
  else{updateOverlaps();lights()}
@@ -263,9 +269,9 @@ function update(dt){
  if(phase==='pause'||phase==='lobby')return;
  age+=dt;
  if(phase==='count'){
-  const old=Math.ceil(countdown/1000);countdown-=dt;
-  if(countdown<=0){phase='play';dt=-countdown;tone(830,.16)}
-  else{if(Math.ceil(countdown/1000)!==old)tone(430);return}
+  countdown-=dt;
+  if(countdown>0)return;
+  phase='play';dt=-countdown;
  }
  if(phase==='play'){
   elapsed+=dt;
@@ -323,19 +329,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])document.ad
 document.addEventListener('contextmenu',e=>e.preventDefault());
 async function awake(){try{if(!wake||wake.released)wake=await navigator.wakeLock?.request('screen')}catch{}}
 async function full(){first=false;try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch{}}
-function tone(freq,d=.08,end=freq){
- if(!sound||!audio)return;
- const a=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();
- o.type='triangle';o.frequency.setValueAtTime(freq,a);o.frequency.exponentialRampToValueAtTime(end,a+d);
- g.gain.setValueAtTime(.001,a);g.gain.exponentialRampToValueAtTime(.15,a+.006);g.gain.exponentialRampToValueAtTime(.001,a+d);
- o.connect(g);g.connect(audio.destination);o.start();o.stop(a+d);
-}
-function toggleSound(){
- sound=!sound;$('sound').setAttribute('aria-pressed',sound);
- $('waves').setAttribute('d',sound?'M16 9q3 3 0 6m3-9q6 6 0 12':'m16 10 5 5m0-5-5 5');
- if(sound&&window.AudioContext){audio??=new AudioContext();audio.resume();tone(610,.13)}
-}
-for(const [id,fn] of Object.entries({home,pause,full,sound:toggleSound})){
+for(const [id,fn] of Object.entries({home,pause,full})){
  $(id).onpointerdown=e=>{if(!e.button){e.preventDefault();fn()}};
  $(id).onclick=e=>{if(!e.detail)fn()};
 }

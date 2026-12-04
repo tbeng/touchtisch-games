@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0e1c">
+<title>Spielhalle · Touchtisch</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body{margin:0;background:#0c0e1c;color:#fff;font-family:"Segoe UI",Arial,sans-serif;overscroll-behavior:none}
+main{--gap:clamp(10px,2.1vmin,42px);height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr;gap:var(--gap);padding:2.8vmin 3.2vmin 3.2vmin;background:radial-gradient(ellipse at 45% 0,#22213d 0,transparent 72%),#0c0e1c}
+main.reverse{transform:rotate(180deg)}
+header,h1,button,.people{display:flex;align-items:center}
+header{gap:1.35vmin}
+h1{font-size:clamp(25px,5.1vmin,100px);line-height:1;letter-spacing:-.045em;margin:0 auto 0 0;gap:.36em;font-weight:850}
+h1 svg{width:1.18em;fill:#ffda44;filter:drop-shadow(0 .064em #cf7923)}
+button,a{touch-action:manipulation;cursor:pointer;color:inherit}
+button{background:#24263b;border:1px solid #575972;border-radius:1.9vmin;width:max(46px,7.3vmin);aspect-ratio:1;justify-content:center;padding:0}
+button[hidden]{display:none}
+button svg{width:51%;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:4px solid #ffdc49;outline-offset:3px}
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:var(--gap)}
+a{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border-radius:2.4vmin;text-decoration:none;background:radial-gradient(ellipse at 55% 38%,var(--light),var(--base) 74%);box-shadow:0 .5vmin 1.6vmin #0005}
+a:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;border:max(1px,.15vmin) solid #ffffff30}
+a:active,button:active{filter:brightness(1.24);transform:scale(.975)}
+@media(hover:hover){a:hover:after{border-color:#fff9}button:hover{background:#373957}}
+.art{position:absolute;inset:0 0 23%;width:100%;height:77%;overflow:visible;z-index:-2;stroke-linecap:round;stroke-linejoin:round}
+.caption{padding:16% 8% 7.5%;background:linear-gradient(transparent,#090c1c 36%);text-shadow:0 2px 6px #070916;font-size:min(2.04vw,3.65vh);line-height:1.13;font-weight:800;letter-spacing:-.035em;white-space:nowrap}
+.people{gap:.46em;font-size:.61em;font-weight:600;letter-spacing:.01em;color:#eef0ff;margin-top:.43em}
+.people svg{width:1.34em;height:1.22em;fill:currentColor}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+@media(max-aspect-ratio:6/5){nav{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr))}main{min-height:560px;--gap:1.4vmin}.art{width:45%;height:100%;left:-1%;overflow:hidden}.caption{height:100%;display:flex;flex-direction:column;justify-content:center;margin-left:40%;padding:0 3% 0 6%;font-size:3.25vw;background:linear-gradient(90deg,transparent,#090c1c99 28%)}}
+@media(max-width:540px) and (orientation:portrait){main{min-height:640px}.caption{font-size:3.45vw;white-space:normal}.people{font-size:.73em}}
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<path id="people" d="M10 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M0 20v-2a6 6 0 1 1 12 0v2zm13-9a4 4 0 1 0 0-7 6 6 0 0 1 0 7m1 9v-2c0-2-.8-3.8-2-5a6.6 6.6 0 0 1 10 5v2z"/>
+<path id="glint" fill="#fff" d="M0-19Q3-3 16 0 3 3 0 19-3 3-16 0-3-3 0-19"/>
+<path id="star" d="m0-23 7 14 16 3-12 11 3 17-14-8-14 8 3-17-12-11 16-3z"/>
+<pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(20)"><circle cx="4" cy="4" r="2.3" fill="#fff" opacity=".16"/></pattern>
+<pattern id="check" width="48" height="48" patternUnits="userSpaceOnUse"><path fill="white" opacity=".14" d="M0 0h24v24H0zm24 24h24v24H24z"/></pattern>
+<radialGradient id="ball" cx=".31" cy=".23" r=".75"><stop stop-color="#fff" stop-opacity=".36"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset=".76" stop-color="#0a0929" stop-opacity=".23"/><stop offset=".94" stop-color="#050928" stop-opacity=".55"/><stop offset="1" stop-color="#a8deff" stop-opacity=".35"/></radialGradient>
+<g id="shine"><ellipse cx="-25" cy="-33" rx="16" ry="8" transform="rotate(-33 -25 -33)" fill="white" opacity=".85"/><circle cx="-45" cy="-15" r="4" fill="white" opacity=".7"/></g>
+<g id="orb"><circle r="67" stroke="#081528" stroke-width="3"/><circle r="66" fill="url(#ball)"/><use href="#shine"/></g>
+<g id="paddle" stroke="currentColor">
+ <ellipse cy="15" rx="71" ry="44" fill="#0a0a26" stroke-width="6"/>
+ <ellipse rx="71" ry="44" fill="currentColor" stroke-width="3"/><ellipse rx="62" ry="36" fill="#161443"/>
+ <ellipse rx="53" ry="28" fill="currentColor"/><ellipse rx="45" ry="22" fill="#161443"/>
+ <path d="M-31 0v-41a31 19 0 0 1 62 0V0c0 22-62 22-62 0" fill="currentColor" stroke-width="5"/>
+ <path d="M-27-32q22 17 53 1v29q-10 19-53 5" fill="#151133" opacity=".55"/>
+ <ellipse cy="-42" rx="27" ry="15" fill="#fff" opacity=".65"/><path d="M-21-23v19m-38-12q-14 18 3 29" fill="none" stroke="white" stroke-width="5"/>
+</g>
+<g id="tree"><path d="M0-50 26-5h-9l22 35h-78l22-35h-9z" fill="#174363"/><path d="M0-50 18-19 0-26-17-16z" fill="white"/></g>
+<g id="apple" stroke="#30153a" stroke-width="4"><path d="M-1-8Q-35-26-20 10q11 21 21 12 15 7 22-17Q29-23-1-8" fill="#ff4052"/><path d="M0-8l3-17M3-16q10-24 26-14-4 17-26 14" fill="#a7ed43"/><path d="M-14 4q-2-7 3-9" stroke="#fff" fill="none"/></g>
+<g id="eye"><ellipse rx="12" ry="16" fill="white"/><ellipse cx="3" cy="2" rx="6.5" ry="10" fill="#161332"/><circle cx="5" cy="-3" r="2.6" fill="#fff"/></g>
+<g id="spray" fill="#d9ffff"><path d="M0 0q-4-36-38-43Q-21-23 0 0m9-17q1-29-16-50 1 22 16 50"/><ellipse cx="-29" cy="-64" rx="5" ry="10" transform="rotate(-30 -29 -64)"/></g>
+</defs></svg>
+<main>
+<header>
+<h1><svg viewBox="0 0 44 34" aria-hidden="true"><path fill-rule="evenodd" d="M8 0h4v4H8zm24 0h4v4h-4zM12 4h4v4h12V4h4v4h4v4h4v4h4v12h-4v-8h-4v8h-4v-4H12v4H8v-8H4v8H0V16h4v-4h4V8h4zm0 10v5h5v-5zm15 0v5h5v-5zM12 28h8v4h-8zm12 0h8v4h-8z"/></svg>Spielhalle</h1>
+<button id="turn" aria-label="Tischseite wechseln" title="Tischseite wechseln"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 15-4l2 2m0-5v5h-5M21 14a9 9 0 0 1-15 4l-2-2m0 5v-5h5"/></svg></button>
+<button id="full" aria-label="Vollbild" title="Vollbild" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</header>
+<nav aria-label="Alle Spiele">
+<a href="Frost_Rally.html" style="--base:#166591;--light:#75e3ff">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<path d="M-80 152 44 18l39 43 60-78 94 108 41-56 112 117v160H-80" fill="#b2ecff"/>
+<path d="m44 18 39 43-28-14-8 12-9-23-23 14zm99-35 65 76-42-26-2 17-30-34-36 27z" fill="white"/>
+<use href="#tree" transform="translate(25 105)"/><use href="#tree" transform="translate(68 106) scale(.65)"/><use href="#tree" transform="translate(300 97)"/>
+<path d="M-60 131Q250 38 365 152L335 330H-60" fill="white"/><path d="M-42 177Q282 16 359 170l-9 137H-42" fill="#48789b"/>
+<path d="M-20 165Q255 31 351 146" fill="none" stroke="#ff4b4f" stroke-width="10" stroke-dasharray="23"/>
+<use href="#spray" transform="translate(245 173) rotate(65) scale(1.3)"/>
+<g transform="translate(160 145) rotate(12)" stroke="#151c39" stroke-width="5">
+<ellipse cy="47" rx="127" ry="25" fill="#183552" stroke="none" opacity=".65"/>
+<path d="m57-51 45-4 3 17-45 8zM-90 24h166v33H-90" fill="#111a32"/>
+<path d="m-108 13 22-32 45-13 40-44 59 1 37 28 13 47-14 27-97 29-109-10z" fill="#fc3540"/>
+<path d="m-37-31 41-36 44 2-9 41zM53-61l29 20 7 11-37 5z" fill="#132744"/>
+<path d="m-15-40 24-20h22L7-38zm74-13 13 11-15 7z" fill="#59d9ff" stroke="none"/>
+<path d="m-33-25 28 2-44 35-30-2zM-75 16l29 2-3 28-28-2z" fill="#fff8e7" stroke="none"/>
+<path d="m-103 11 100 6 42-31m-146 48 101 8 99-29" fill="none" stroke="#932039"/>
+<path d="m-100 16 26 2v12l-30-2zm61 4 29 1-2 11-29-1z" fill="#fff7a5" stroke-width="3"/>
+<path d="m-89 34 65 4" stroke-width="6"/><circle cx="58" cy="-3" r="17" fill="white" stroke="none"/><path d="m52-10 13-1-10 17" fill="none"/>
+<g fill="#12152c"><ellipse cx="16" cy="38" rx="19" ry="27"/><ellipse cx="86" cy="18" rx="16" ry="23"/></g>
+<g fill="#bceeff"><ellipse cx="18" cy="38" rx="10" ry="16"/><ellipse cx="87" cy="18" rx="8" ry="13"/></g></g>
+<use href="#spray" transform="translate(76 224) rotate(-22) scale(.8)"/><use href="#glint" transform="translate(226 33) scale(.64)"/>
+</svg>
+<span class="caption">Frost Rally<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>1–4 Spieler</span></span>
+</a>
+<a href="Mole_Rush.html" style="--base:#6c992b;--light:#ffdf58">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<path d="M-50 95Q20 32 135 94T390 48v260H-50" fill="#73c541"/><path d="M-60 130Q36 59 200 137T380 99v199H-60" fill="#419750"/>
+<path d="M22 160 6 121l26 17 8-43 12 55 22-7-14 28m186-16 13-41 12 18 24-40-7 48 27-9-30 34" fill="#c5eb48"/>
+<ellipse cx="158" cy="195" rx="137" ry="42" fill="#bb672e" stroke="#573129" stroke-width="6"/><ellipse cx="158" cy="193" rx="113" ry="29" fill="#331d2d"/>
+<g stroke="#351d2c" stroke-width="6">
+<path d="M71 191Q58 36 156 39q99-2 86 152-78 36-171 0Z" fill="#734133"/>
+<path d="M83 120Q98 61 145 69l-8-13q45 3 66 24-78-31-120 40" fill="#aa6642" stroke="none"/>
+<path d="M113 149q-6-33 27-30 15-19 33-1 32-1 28 30 0 42-44 44t-44-43" fill="#ffd3a0" stroke="none"/>
+<path d="M130 151q27 17 55 0-6 38-28 33t-27-33" fill="#45192d" stroke-width="3"/>
+<path d="M144 158v13h24v-13m-12 0v13" fill="white" stroke-width="2"/>
+<ellipse cx="156" cy="132" rx="26" ry="17" fill="#ff799a"/><ellipse cx="149" cy="125" rx="9" ry="4" fill="white" stroke="none"/>
+<path d="M97 145 56 134m40 21-48 7m163-17 42-15m-41 24 49 5" stroke-width="4"/>
+<g fill="#ffb077"><path d="M60 199q-9-33 9-30 9-17 22-5 14-5 17 12t-6 32zM207 205q-13-43 9-40 10-14 22 0 22-2 15 34z"/></g>
+<path d="m76 185 1 12m14-9 1 13m127-13-1 13m16-16-1 12" stroke-width="3"/></g>
+<use href="#eye" transform="translate(121 104) scale(1.17)"/><use href="#eye" transform="translate(190 104) scale(1.17)"/>
+<g fill="#ffde36" stroke="#9c5120" stroke-width="3"><use href="#star" transform="translate(56 59) rotate(-15)"/><use href="#star" transform="translate(249 47) rotate(18) scale(.8)"/></g>
+<path d="m129 32-10-21m41 15 1-21m30 28 13-20" stroke="#fff6c7" stroke-width="7"/>
+</svg>
+<span class="caption">Mole Rush<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>2 Spieler</span></span>
+</a>
+<a href="Neon_Hockey.html" style="--base:#201050;--light:#4141a6">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<defs><filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+<g transform="rotate(-32 160 125)" fill="none"><path d="M-70 125h460M160-90v430" stroke="#908aff" opacity=".5" stroke-width="3"/><circle cx="160" cy="125" r="81" stroke="#a991ff" stroke-width="4" opacity=".65"/><path d="M-70 20h460M-70 230h460" stroke="#58efff" stroke-width="6"/><path d="M-70 30h460M-70 220h460" stroke="#ff42cb" stroke-width="4"/></g>
+<g transform="translate(226 77) rotate(12) scale(.87)" color="#ff39ac"><use href="#paddle" filter="url(#glow)"/><use href="#paddle"/></g>
+<path d="m178 122 86-47-62 54 61-19-78 49" fill="#ffd5fc" opacity=".78"/>
+<ellipse cx="172" cy="145" rx="36" ry="25" fill="#100e2d" stroke="#fff" stroke-width="4"/><ellipse cx="172" cy="137" rx="34" ry="19" fill="#fff9dc"/>
+<path d="m138 123-22-16m23 28-28-2m37-21-5-17" stroke="#ffe872" stroke-width="6"/>
+<g transform="translate(88 182) rotate(-13)" color="#18e9ff"><use href="#paddle" filter="url(#glow)"/><use href="#paddle"/></g>
+<use href="#glint" transform="translate(47 102)"/><use href="#glint" transform="translate(277 40) scale(.68)"/>
+</svg>
+<span class="caption">Neon Hockey<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>2 Spieler</span></span>
+</a>
+<a href="Dobble.html" style="--base:#6933b4;--light:#c272fe">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<path fill="url(#dots)" d="M-60-50h440v380H-60z"/>
+<g stroke="#421871" stroke-width="5">
+<circle cx="103" cy="132" r="92" fill="#ffbd21"/><circle cx="103" cy="123" r="91" fill="#fff9e7"/>
+<use href="#apple" transform="translate(67 90) rotate(-27)"/>
+<use href="#star" transform="translate(133 75) rotate(12)" fill="#ffd325"/>
+<path d="m96 118-18 33 17-5-9 34 40-49-20 6 13-29z" fill="#ff9a00" stroke="#fa5211"/>
+<path d="M43 147q-22-20-11-25 7-4 12 4 12-14 17-3 3 9-18 24" fill="#ff3b72" stroke-width="3"/>
+<circle cx="208" cy="147" r="96" fill="#ffbe2e"/><circle cx="208" cy="138" r="95" fill="#fffdf2"/>
+<use href="#star" transform="translate(218 87) rotate(-20) scale(1.25)" fill="#ffd325"/>
+<path d="M138 152q-13-15 2-24l-2-19 16 9 15-13 2 20q18 13-1 27z" fill="#33254b" stroke-width="3"/>
+<path d="M145 134h4m11-1h4" stroke="#b6ff68"/>
+<path d="M198 162q-26-19-17-31 9-11 19 0 17-14 22 1 3 11-24 30" fill="#ff3874" stroke-width="3"/>
+<g transform="translate(261 139) rotate(20)" stroke="#128ceb" stroke-width="6"><circle cy="-20" r="6" fill="none"/><path d="M0-14v39m-14-30h28M-24 3Q0 46 24 3m-47 10-1-10 10 3m38 7V3l-10 3" fill="none"/></g>
+<path d="m157 182 25-8 7 24-24 7z" fill="#65df49" stroke="#23854e" stroke-width="3"/>
+<ellipse cx="228" cy="190" rx="21" ry="13" fill="#43dcea" stroke-width="3"/><circle cx="228" cy="190" r="8" fill="#291740"/>
+</g><use href="#glint" transform="translate(189 26)"/><use href="#glint" transform="translate(296 81) scale(.72)"/>
+<path d="m32 31-8-11m22 5-2-14m-26 32L4 38" stroke="#ffdf49" stroke-width="7"/>
+</svg>
+<span class="caption">Dobble<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>1–6 Spieler</span></span>
+</a>
+<a href="River_Rush.html" style="--base:#0074a0;--light:#37e8e0">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<path d="M-40 0H62L23 56l33 18-65 63zM360-20H256l27 39-14 39 58 49z" fill="#0a6c63"/>
+<path d="m-20 12 58-24-13 44 21 28-46 6zm291-23 14 30 23-6-12 22 42 33v-80" fill="#8ce044"/>
+<path d="M105-15 19 129l50-48-77 136 136-132-27 4 53-104m110 65-65 113 46-15-20 59 94-132-49 42" fill="#aafffa" opacity=".6"/>
+<path d="m263 180 24-47 33 8 25 58-57 11zm-289 22 32-57 36 10 18 51z" fill="#52647d" stroke="#203b54" stroke-width="6"/>
+<use href="#spray" transform="translate(85 188) rotate(-18) scale(1.5)"/><use href="#spray" transform="translate(212 164) rotate(32) scale(-1.4 1.4)"/>
+<g transform="translate(161 130) rotate(22)" stroke="#112c45" stroke-width="6">
+<path d="M0-100C95-42 67 62 0 111-67 62-95-42 0-100" fill="#f85a23"/>
+<path d="M0-100C92-44 62 44 0 95-62 44-92-44 0-100" fill="#ffb921"/>
+<path d="M0-65C55-24 37 31 0 61-37 31-55-24 0-65" fill="#803828"/>
+<path d="m-32-7 64 0" stroke="#f2873a" stroke-width="13"/>
+<path d="m-26-35-61 91m111-51 73-74" stroke="#182c42" stroke-width="10"/><path d="m-26-35-61 91m111-51 73-74" stroke="white" stroke-width="4"/>
+<path d="m-71 29-31 16-19 35 23 12 28-38z" fill="#ffdd41"/><path d="m74-45 14-28 35-23 12 19-34 29z" fill="#ff639e"/>
+<circle cy="-32" r="24" fill="#ffdb30"/><circle cy="23" r="24" fill="#ff619e"/>
+<path d="M-14-36q2-11 14-11m-14 67q3-12 14-12" stroke="#fff" fill="none"/>
+<path d="m0 76-9-11m9 11 9-11" stroke="white"/></g>
+<path d="M-30 201q66 50 100-3-4 41 60 18 72 10 105-36-2 37 48 6-23 41 74 20v95H-30" fill="#d0ffff"/>
+</svg>
+<span class="caption">River Rush<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>2 Spieler</span></span>
+</a>
+<a href="Boom_Bots.html" style="--base:#a23135;--light:#ff982a">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<path d="m153 129-199-51 119 3-95-104L114 60 94-46l64 91 52-94-9 110 164-98L253 88l133-19-119 74 107 69-154-30 20 98-86-69-102 80 16-93-137 34z" fill="#ffbd20"/>
+<path d="m160 42 35 51 78-36-43 73 86 44-98 6-81 58-38-62-110-12 92-39-40-60 84 40z" fill="#fff284"/>
+<path fill="url(#dots)" d="M-50-30h420v300H-50z"/>
+<g stroke="#131530" stroke-width="6" transform="translate(122 120) rotate(-12)">
+<path d="M-45 38v55h35V40m28 0v55h35V38" fill="#1473b1"/>
+<rect x="-52" y="22" width="110" height="60" rx="18" fill="#19cbd9"/><path d="M-43 60h91" stroke="#137ba9" stroke-width="12"/>
+<path d="M0-61v-20"/><circle cy="-86" r="11" fill="#ff555e"/>
+<rect x="-87" y="-26" width="172" height="47" rx="15" fill="#247baf"/>
+<rect x="-74" y="-64" width="148" height="114" rx="34" fill="#21d6e8"/>
+<path d="M-58-32q3-19 22-19h52" fill="none" stroke="white" stroke-width="8"/>
+<rect x="-57" y="-32" width="114" height="63" rx="22" fill="#162143" stroke="#077cb3"/>
+<path d="m-34-11 17 7v15m51-22-17 7v15" stroke="#70ffff" stroke-width="12" fill="none"/>
+<path d="m-58 55-23 4-8 27 32 3 7-19z" fill="#25d9e5"/></g>
+<g transform="translate(223 166) rotate(22)" stroke="#211632" stroke-width="6">
+<path d="M0-49q-12-26 10-31t18-28" fill="none" stroke-width="10"/><path d="M0-49q-12-26 10-31t18-28" fill="none" stroke="#ffcd59" stroke-width="5"/>
+<rect x="-16" y="-69" width="32" height="28" rx="4" fill="#9d94b6"/>
+<circle r="56" fill="#292740"/><circle r="53" fill="url(#ball)" stroke="none"/><use href="#shine" transform="scale(.76)"/>
+<use href="#star" transform="translate(27 -106) scale(1.22)" fill="#ffeb44" stroke="#ff6623"/><use href="#glint" transform="translate(27 -106)"/></g>
+</svg>
+<span class="caption">Boom Bots<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>1–4 Spieler</span></span>
+</a>
+<a href="Billard.html" style="--base:#086447;--light:#21c88a">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<path d="M-40 9 360-53" stroke="#703b2a" stroke-width="36"/><path d="M-40 23 360-39" stroke="#ffbe61" stroke-width="5"/>
+<path d="M-17 238 289-3" stroke="#392332" stroke-width="21"/><path d="M-17 238 289-3" stroke="#ffdb8a" stroke-width="16"/><path d="M-17 233 289-8" stroke="#fff3c8" stroke-width="4"/>
+<g fill="#082433" opacity=".56"><ellipse cx="92" cy="181" rx="62" ry="29"/><ellipse cx="220" cy="129" rx="67" ry="35"/><ellipse cx="173" cy="222" rx="93" ry="33"/></g>
+<g transform="translate(85 136) rotate(-17) scale(.86)"><use href="#orb" fill="#ffb514"/><circle r="30" fill="#fff9e8"/><path d="M-7-8 2-17V17" stroke="#221937" stroke-width="9" fill="none"/></g>
+<g transform="translate(221 85) rotate(21) scale(.91)"><use href="#orb" fill="#ed303f"/><circle r="30" fill="#fff9e8"/><path d="M-10-11Q0-23 10-12q4 10-10 11 19 2 9 15-11 8-20-2" stroke="#221937" stroke-width="8" fill="none"/></g>
+<g transform="translate(166 160) rotate(17) scale(1.27)"><use href="#orb" fill="#101123"/><circle r="32" fill="#fff9e8"/><g stroke="#101123" stroke-width="7" fill="none"><ellipse cy="-9" rx="10" ry="9"/><ellipse cy="9" rx="12" ry="10"/></g></g>
+<use href="#glint" transform="translate(62 94) scale(.82)"/><use href="#glint" transform="translate(277 149) scale(.65)"/>
+</svg>
+<span class="caption">Billard<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>2 Spieler</span></span>
+</a>
+<a href="Penguin_Curling.html" style="--base:#2463c1;--light:#83eaff">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<path d="M-55 98 30 38l23 24L120 6l74 64 69-45 91 62v198H-55" fill="#c8f5ff"/>
+<path d="m30 38 23 24-24-5L9 70zm90-32 33 29-26-6-11 13-9-12-31 13zm143 19 40 27-40-9-31 19z" fill="white"/>
+<ellipse cx="160" cy="193" rx="226" ry="92" fill="#3899ee"/><ellipse cx="160" cy="193" rx="179" ry="73" fill="#dcfaff"/><ellipse cx="160" cy="193" rx="130" ry="51" fill="#ff466c"/><ellipse cx="160" cy="193" rx="76" ry="30" fill="white"/>
+<path d="M-6 120 111 151 3 133m8 16 98 14-91-2" fill="white"/>
+<g transform="translate(158 120) rotate(-13)" stroke="#121c3a" stroke-width="5">
+<path d="M-54 5Q-151-45-95 34q24 31 51 14m90-50q111-55 56 19-25 31-51 29" fill="#293654"/>
+<path d="M-78 49Q-79 9-62-38q14-45 62-44t62 44q24 53 14 91-7 41-73 43-74 0-81-47" fill="#152443"/>
+<path d="M-55 47q-6-32 11-53-17-52 16-55 20-3 28 19 13-23 31-17 26 8 12 54 28 31 13 60-51 50-111-8" fill="#fff" stroke="none"/>
+<path d="M-59 2q57 17 117 0l4 22q-55 22-124 0z" fill="#ff3555"/><path d="M-45 13q-18 27-49 39l13 18q33-6 49-45" fill="#ff3555"/>
+<path d="M-19-13 1-21 22-11 1 3z" fill="#ffb525" stroke-width="3"/>
+<g fill="#11182d" stroke="none"><ellipse cx="-24" cy="-25" rx="6" ry="10"/><ellipse cx="26" cy="-25" rx="6" ry="10"/></g>
+<g fill="#ff96a8" stroke="none"><ellipse cx="-36" cy="-10" rx="10" ry="5"/><ellipse cx="37" cy="-10" rx="10" ry="5"/></g>
+<g fill="#ffb52e"><ellipse cx="-36" cy="77" rx="25" ry="15"/><ellipse cx="36" cy="77" rx="25" ry="15"/></g></g>
+<use href="#glint" transform="translate(56 68)"/><use href="#glint" transform="translate(264 116)"/><use href="#glint" transform="translate(99 20) scale(.55)"/>
+</svg>
+<span class="caption">Penguin Curling<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>2–4 Spieler</span></span>
+</a>
+<a href="Snake_Arena.html" style="--base:#133955;--light:#16766a">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<defs><pattern id="board" width="33" height="33" patternUnits="userSpaceOnUse"><path d="M0 33V0h33" stroke="#83ffe5" opacity=".19" stroke-width="2" fill="none"/></pattern></defs>
+<path d="M-70-40h460v360H-70z" fill="url(#board)"/>
+<g fill="none"><defs><path id="tail" d="M-37 66H54V184H174V97"/></defs><use href="#tail" stroke="#0d2436" stroke-width="64"/><use href="#tail" stroke="#43ac34" stroke-width="54"/><use href="#tail" transform="translate(0 -5)" stroke="#a6ef39" stroke-width="43"/><use href="#tail" transform="translate(0 -5)" stroke="#458f3a" stroke-width="42" stroke-linecap="butt" stroke-dasharray="2 31"/>
+<path d="M-30 49h72m0 45v51m39 26h66" stroke="#e8ff9a" stroke-width="5" stroke-dasharray="13 9"/>
+<path d="M357 156h-87v100" stroke="#142141" stroke-width="42"/><path d="M357 156h-87v100" stroke="#ff4786" stroke-width="34"/><path d="M357 156h-87v100" stroke="#91214d" stroke-width="34" stroke-linecap="butt" stroke-dasharray="2 27"/></g>
+<g transform="translate(175 87) rotate(8)" stroke="#102636" stroke-width="5">
+<rect x="-58" y="-48" width="115" height="99" rx="34" fill="#a3ee33"/><path d="M-49 20q45 29 98-4-2 30-27 30h-41q-27 0-30-26" fill="#5bc638" stroke="none"/>
+<path d="M-43-17q0-17 20-19" stroke="#efff9e" stroke-width="7" fill="none"/>
+<path d="M8 13q19 13 49-6" fill="none"/><path d="M44 15q6 9 31 7l11-8m-11 8 10 8" fill="none" stroke="#ff5268" stroke-width="6"/>
+</g><use href="#eye" transform="translate(169 74) rotate(8) scale(1.5)"/><use href="#eye" transform="translate(210 79) rotate(8) scale(1.5)"/>
+<use href="#apple" transform="translate(275 56) rotate(15) scale(1.14)"/><use href="#apple" transform="translate(112 132) scale(.63)"/>
+<use href="#glint" transform="translate(86 32) scale(.64)"/><use href="#glint" transform="translate(224 184) scale(.85)"/>
+</svg>
+<span class="caption">Snake Arena<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>1–4 Spieler</span></span>
+</a>
+<a href="Ubongo.html" style="--base:#ac4924;--light:#ffbc43">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+<path fill="url(#check)" transform="rotate(14 160 125)" d="M-80-80h480v440H-80z"/>
+<g transform="translate(156 128) rotate(-14)" stroke="#362040" stroke-width="5">
+<g transform="translate(0 11)" fill="#522447"><path d="M-108-99h96V0h-48V48h-48zM-5-99h48v96h48v48H-5zM51-99h48v48H51zM-108 56H98v48h-206z"/></g>
+<path d="M-108-99h96v96h-48v48h-48z" fill="#27d7c5"/>
+<path d="M-5-99h48v96h48v48H-5z" fill="#ff4c68"/>
+<path d="M-108 56H98v48h-206z" fill="#ffde2e"/>
+<path d="M-53 4h41v41h-41z" fill="#ae69ff"/>
+<g transform="translate(86 -74) rotate(21)"><path d="M-24-22h48v48l-6 9h-48v-48z" fill="#2d4195"/><path d="M-24-22h48v48h-48z" fill="#47aeff"/><path d="M-15 13v-26h26" fill="none" stroke="#b9ecff"/></g>
+<path d="M-99 26V-89h76M4 27V-89h28m18 96h30M-99 90V66H86" stroke="white" opacity=".65" fill="none" stroke-width="6"/>
+<path d="M-60-96v90m-45-45h90m-90 48h42M-2-51h42M-2-3h42v45M-57 59v42M-6 59v42m51-42v42" stroke="#3a1734" opacity=".23" stroke-width="2"/></g>
+<use href="#glint" transform="translate(217 21)"/><use href="#glint" transform="translate(34 160) scale(.75)"/><use href="#glint" transform="translate(290 117) scale(.75)"/>
+</svg>
+<span class="caption">Ubongo<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>1–4 Spieler</span></span>
+</a>
+</nav>
+</main>
+<script>
+const table=document.querySelector('main'),turn=document.getElementById('turn'),full=document.getElementById('full');
+try{table.classList.toggle('reverse',sessionStorage.getItem('spielhalle.reverse')==='1')}catch{}
+turn.onclick=()=>{
+  const reversed=table.classList.toggle('reverse');
+  try{sessionStorage.setItem('spielhalle.reverse',reversed?'1':'0')}catch{}
+};
+full.hidden=!document.fullscreenEnabled;
+full.onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen({navigationUI:'hide'});
+  }catch{}
+};
+document.addEventListener('fullscreenchange',()=>{
+  full.title=document.fullscreenElement?'Vollbild verlassen':'Vollbild';
+  full.setAttribute('aria-label',full.title);
+});
+document.addEventListener('contextmenu',event=>event.preventDefault());
+</script>
+</body>
+</html>

@@ -21,19 +21,28 @@ button:focus-visible{outline:3px solid white;outline-offset:4px}
 .laps span{grid-column:1/-1}
 .laps button{height:6.7vh;padding:0;border-radius:1.2vh;background:#303443;font-size:min(3.7vh,2.6vw)}
 .laps button[aria-pressed=true]{color:#191525;background:#ffcc60;box-shadow:inset 0 0 0 2px #fff0c6}
+button[aria-label="Hauptmenü"]{border-radius:50%;background:#14203a;color:white;border:2px solid #a7bfda}
+button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
+.games{position:absolute;z-index:4;bottom:2vmin;left:2vmin;display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:2.85em;padding:0 .85em;border:2px solid #a7bfda;border-radius:2em;background:#14203a;color:white;text-decoration:none;white-space:nowrap;font:700 clamp(15px,2.55vmin,64px)/1 Arial,sans-serif;box-shadow:0 .15em .35em #0005;pointer-events:auto}
+.games+.games{inset:2vmin 2vmin auto auto;transform:rotate(180deg)}
+.games svg{width:1.22em;height:1.22em;fill:currentColor;stroke:none}
+.games:focus-visible{outline:3px solid white;outline-offset:3px}
+.games:active{background:#315278}
 </style>
 </head>
 <body>
 <canvas aria-label="FROST RALLY"></canvas>
 <div class="laps north" role="group" aria-label="Runden oben"><span>RUNDEN</span></div>
 <div class="laps south" role="group" aria-label="Runden unten"><span>RUNDEN</span></div>
+<nav id="games" aria-label="Spieleauswahl"><a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a>
+<a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a></nav>
 <button class="tool" id="home" aria-label="Hauptmenü" title="Hauptmenü" hidden><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg></button>
 <button class="tool" id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></svg></button>
 <script>
 'use strict';
 // Shared table runtime. Each exported HTML contains its own copy.
 const canvas=document.querySelector('canvas'),screen=canvas.getContext('2d',{alpha:false});
-let c=screen,W,H=1000,S=1,B,seats=[],roster=[],P=[],phase='lobby',previous='',count=0,time=0,clock=0,last=0,acc=0,first=true,sound=false,audio,wake,results=[],resultText='',waitUntil=0,fx=[],zones=[],held=new Map();
+let c=screen,W,H=1000,S=1,B,seats=[],roster=[],P=[],phase='lobby',previous='',count=0,time=0,clock=0,last=0,acc=0,first=true,wake,results=[],resultText='',waitUntil=0,fx=[],zones=[],held=new Map();
 const PI=Math.PI,TAU=PI*2,cos=Math.cos,sin=Math.sin,hyp=Math.hypot,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,rand=(a,b)=>mix(a,b,Math.random()),pick=a=>a[Math.floor(Math.random()*a.length)];
 const colors=['#42e9ff','#ff608f','#ffca47','#81f18b','#bd8aff','#ff8944','#5a9eff','#ecfa64'];
 const names=['CYAN','PINK','GOLD','GRÜN','LILA','ORANGE','BLAU','LIMETTE'];
@@ -62,13 +71,6 @@ function base(a='#101b32',b='#060a16'){
  c.fillStyle=rad(W/2,500,W*.65,a,b);c.fillRect(0,0,W,H);
 }
 function clip(fn){c.save();c.beginPath();c.roundRect(B.x,B.y,B.w,B.h,26);c.clip();fn();c.restore()}
-function tone(f,d=.08,type='sine',end=f){
- if(!sound||!audio)return;
- const a=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();
- o.type=type;o.frequency.setValueAtTime(f,a);o.frequency.exponentialRampToValueAtTime(end,a+d);
- g.gain.setValueAtTime(.001,a);g.gain.exponentialRampToValueAtTime(.12,a+.006);g.gain.exponentialRampToValueAtTime(.001,a+d);
- o.connect(g);g.connect(audio.destination);o.start();o.stop(a+d)
-}
 function burst(x,y,col,n=16,label=''){
  for(let i=0;i<n;i++){const a=rand(0,TAU),v=rand(40,230);fx.push({x,y,vx:cos(a)*v,vy:sin(a)*v,col,t:clock,d:rand(.25,.55)})}
  if(label)fx.push({x,y,vx:0,vy:-95,col,t:clock,d:.7,label})
@@ -100,10 +102,10 @@ function home(){
 }
 function start(){
  if(roster.length<(G.solo?1:2))return;
- held.clear();fx=[];P=roster.slice().sort((a,b)=>a-b).map(player);time=0;phase='count';count=3;G.reset(false);awake();tone(440)
+ held.clear();fx=[];P=roster.slice().sort((a,b)=>a-b).map(player);time=0;phase='count';count=3;G.reset(false);awake();
 }
 function finish(winners,subtitle=''){
- results=winners.map(p=>p.i);resultText=subtitle;phase='over';held.clear();waitUntil=clock+.7;tone(523,.4,'triangle',1046)
+ results=winners.map(p=>p.i);resultText=subtitle;phase='over';held.clear();waitUntil=clock+.7;
 }
 function pause(){if(phase==='play'||phase==='count'){previous=phase;phase='pause';held.clear()}}
 function resume(){phase=previous;held.clear();awake();acc=0;last=0}
@@ -146,7 +148,7 @@ function seatUI(s){
     const ready=roster.includes(i);
     seatButton(s,ready?'✓':'BEREIT',()=>{if(!ready){roster.push(i);if(roster.length===2)start()}});
    }else if(G.lobbySeat)G.lobbySeat(s);
-   else if(!roster.includes(i))seatButton(s,'+',()=>{roster.push(i);tone(480+i*58)});
+   else if(!roster.includes(i))seatButton(s,'+',()=>{roster.push(i);});
    else seatButton(s,(G.solo||roster.length>=2)?'START  ▶':'✓',()=>start(),true);
   }else if(p){
    if(phase==='pause')seatButton(s,'WEITER  ▶',resume);
@@ -163,7 +165,6 @@ function tool(x,y,icon,fn){
  local(x,y,0,()=>{
   const f='#e0e9fa';
   if(icon==='full')for(const a of [0,PI/2,PI,PI*1.5])local(0,0,a,()=>poly([[-13,-5],[-13,-13],[-5,-13]],null,f,2.7,false));
-  if(icon==='sound'){poly([[-14,-4],[-8,-4],[0,-12],[0,12],[-8,4],[-14,4]],f);if(sound){arc(1,0,8,-1,1,f,2);arc(1,0,14,-1,1,f,2)}else{line(6,-5,15,5,f,2.6);line(6,5,15,-5,f,2.6)}}
  });
  zone(x,y,64,64,fn)
 }
@@ -182,6 +183,7 @@ function logo(title,sub,col,angle=-.045){
   txt(sub,0,56,23,'#e0e8fa',800,'Arial',w-30);
  })
 }
+const gamesMenu=document.getElementById('games');
 const homeButton=document.getElementById('home'),pauseButton=document.getElementById('pause');
 function show(el,visible){if(el.hidden===visible)el.hidden=!visible}
 function render(){
@@ -194,14 +196,15 @@ function render(){
   banner(win<0?'REMIS':names[win]+' GEWINNT',resultText||'REVANCHE?',win<0?'#fff':colors[win],56)
  }
  for(const s of seats)seatUI(s);
- tool(39,40,'full',full);tool(W-40,960,'sound',()=>{sound=!sound;if(sound){audio??=new AudioContext();audio.resume();tone(610,.13)}});
+ tool(39,40,'full',full);
+ show(gamesMenu,phase==='lobby');
  show(homeButton,phase!=='lobby'||roster.length>0);
  show(pauseButton,phase==='play'||phase==='count');
  for(const group of lapPickers)show(group,phase==='lobby');
 }
 function step(dt){
  clock+=dt;
- if(phase==='count'){const n=Math.ceil(count);count-=dt;if(count<=1e-8){phase='play';tone(830,.18)}else if(Math.ceil(count)!==n)tone(430)}
+ if(phase==='count'){count-=dt;if(count<=1e-8)phase='play'}
  else if(phase==='play'){time+=dt;G.update(dt)}
 }
 function frame(now){
@@ -807,7 +810,7 @@ function drive(p,gas,dt){
 // Frost Rally. Track and vehicle simulation are in slot-model.js and OpenSlotCars.
 // This file only projects the metre-based circuit onto the table.
 const gauges=[[-2.26,0],[2.75,-.68]];
-let terrain,deck,sxM,syM,scaleM,halfRoad,laneCount,preview=[],engines=[],round=0;
+let terrain,deck,sxM,syM,scaleM,halfRoad,laneCount,preview=[],round=0;
 let raceLaps=3;
 const lapPickers=[...document.querySelectorAll('.laps')];
 function selectLaps(n){
@@ -823,22 +826,6 @@ for(const group of lapPickers)for(const n of [3,5,10]){
  b.onclick=()=>selectLaps(n);group.append(b);
 }
 selectLaps(raceLaps);
-// Motor pitch follows the axle speed. Stop audio when the tab is hidden.
-function motorSound(){
- if(!audio)return;
- const active=sound&&phase==='play'&&!document.hidden,now=audio.currentTime;
- while(engines.length<(active?P.length:0)){
-  const osc=audio.createOscillator(),gain=audio.createGain();
-  osc.type='triangle';gain.gain.value=0;osc.connect(gain);gain.connect(audio.destination);osc.start();
-  engines.push({osc,gain});
- }
- engines.forEach(({osc,gain},i)=>{
-  const p=active&&P[i],v=p&&!p.off?p.speed/TOP:0;
-  osc.frequency.setTargetAtTime(75+490*v,now,.025);
-  gain.gain.setTargetAtTime(v>0?(.016+.034*p.volts)*Math.min(1,v*8)/Math.sqrt(P.length):0,now,.026);
- });
-}
-document.addEventListener('visibilitychange',motorSound);
 const px=x=>B.cx+x*sxM,py=y=>500+y*syM;
 const seconds=t=>Number.isFinite(t)?t.toFixed(2).replace('.',','):'–';
 function metres(fn){c.save();c.translate(B.cx,500);c.scale(sxM,syM);fn();c.restore()}
@@ -1108,7 +1095,7 @@ const G={
  lobbySeat(s){
   if(!roster.includes(s.i)){
    pedal(0,154,s.col,false);line(-15,0,15,0,s.col,6);line(0,-15,0,15,s.col,6);
-   zone(0,0,182,102,()=>{roster.push(s.i);tone(480+s.i*58)})
+   zone(0,0,182,102,()=>{roster.push(s.i);})
   }else{
    pedal(-45,140,s.col,true);txt('START',-45,4,30,'#101523',950);
    zone(-45,0,148,100,start);
@@ -1130,13 +1117,7 @@ const G={
  },
  update(dt){
   for(let n=0;n<4;n++){
-   for(const p of P){
-    const exits=p.exits,lap=p.lapStart,hits=p.off?.hits||0;
-    drive(p,pressed(p.i,0),dt/4);
-    if(p.exits>exits)tone(350,.29,'triangle',75);
-    if(p.off&&p.off.hits>hits)tone(120,.13,'sawtooth',33);
-    if(p.lapStart!==lap)tone(790,.12)
-   }
+   for(const p of P)drive(p,pressed(p.i,0),dt/4);
    const firstTime=Math.min(...P.map(p=>p.finishAt));
    if(Number.isFinite(firstTime)){
     finish(P.filter(p=>p.finishAt-firstTime<1e-6),seconds(firstTime)+' s  ·  '+raceLaps+' RUNDEN');return
@@ -1144,7 +1125,6 @@ const G={
   }
  },
  draw(){
-  motorSound();
   const lobby=phase==='lobby',n=(lobby?roster.length:P.length)||2;
   if(n!==laneCount)rebuild(n);
   const cars=lobby?preview:P;

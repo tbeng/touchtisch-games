@@ -94,10 +94,25 @@ button.spot:focus-visible{outline-color:#6427a4}
 .result{width:100%;display:flex;align-items:center;justify-content:space-between;background:var(--c);color:var(--deep);padding:9px 24px;border-radius:32px;font-size:26px;gap:16px}
 .result svg{width:34px;height:34px}
 .sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+button[aria-label="Hauptmenü"]{border-radius:50%;background:#14203a;color:white;border:2px solid #a7bfda}
+button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
+.games{position:absolute;z-index:4;bottom:2vmin;left:2vmin;display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:2.85em;padding:0 .85em;border:2px solid #a7bfda;border-radius:2em;background:#14203a;color:white;text-decoration:none;white-space:nowrap;font:700 clamp(15px,2.55vmin,64px)/1 Arial,sans-serif;box-shadow:0 .15em .35em #0005;pointer-events:auto}
+.games+.games{inset:2vmin 2vmin auto auto;transform:rotate(180deg)}
+.games svg{width:1.22em;height:1.22em;fill:currentColor;stroke:none}
+.games:focus-visible{outline:3px solid white;outline-offset:3px}
+.games:active{background:#315278}
+.games{font-size:23px;bottom:14px;left:14px}
+.games+.games{top:14px;right:14px}
+@media (min-aspect-ratio:3/4) and (max-aspect-ratio:4/3){
+ .games{flex-direction:column;gap:5px;padding:9px;font-size:19px;border-radius:18px}
+}
+#stage.play #games,#stage:has(.veil) #games{display:none}
 </style>
 </head>
 <body>
-<main id="stage" aria-label="Dobble am Touchtisch"><div id="texture" aria-hidden="true"></div><div id="ui"></div></main>
+<main id="stage" aria-label="Dobble am Touchtisch"><div id="texture" aria-hidden="true"></div><div id="ui"></div><nav id="games" aria-label="Spieleauswahl"><a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a>
+<a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a></nav>
+</main>
 <script>
 (()=>{
 'use strict';
@@ -271,7 +286,6 @@ function classicStep(next){
 function pressBuzz(s){
   if(paused||phase!=='live'||!buzz(g,s))return;
   elapsed+=now()-startAt;
-  tone(270,.17,540);
   classicStep('flight');
 }
 function answerClassic(symbol){
@@ -279,7 +293,6 @@ function answerClassic(symbol){
   const t=now();
   elapsed+=Math.min(t,until)-startAt;
   hit=classicVerdict(g,t>=until?null:symbol);
-  if(hit.correct)tone(640,.2,1170);else tone(195,.23,73);
   classicStep('verdict');
 }
 function classicNext(){
@@ -296,7 +309,7 @@ function classicNext(){
   const retry=hit.retry,duel=!!g.duel;
   previousSeat=hit.seat;
   settleClassic(g,hit.symbol);hit=null;
-  if(g.winner!==null){phase='end';tone(440,.46,1320);draw();return}
+  if(g.winner!==null){phase='end';draw();return}
   if(g.duel&&!retry){
     previousSeat=null;
     if(!duel){countdown();return}
@@ -408,12 +421,10 @@ const icons={
  next:'<path d="m9 5 7 7-7 7"/>',prev:'<path d="m15 5-7 7 7 7"/>',
  play:'<path d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z" fill="currentColor"/>',
  pause:'<path d="M8 5v14m8-14v14" stroke-width="5"/>',
- home:'<path d="m2 11 10-9 10 9M5 10v11h5v-7h4v7h5V10"/>',
+ home:'<path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/>',
  full:'<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
  small:'<path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/>',
  help:'<path d="M7 8a5 5 0 1 1 8 4c-2 1-3 2-3 4m0 4v.1"/>',
- sound:'<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
- mute:'<path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/>',
  stack:'<ellipse cx="12" cy="8" rx="9" ry="5"/><path d="M3 12c0 7 18 7 18 0M3 16c0 7 18 7 18 0"/>',
  crown:'<path d="m2 6 5 5 5-8 5 8 5-5-3 12H5zM6 21h12" fill="#ffdd46"/>',
  back:'<path d="M10 5 3 12l7 7M3 12h17"/>',
@@ -476,20 +487,10 @@ function layout(id){
   return pts;
 }
 const faces=cards.map((_,i)=>layout(i));
-let W=1600,C=800,mode=0,g=null,joined=new Set(),paused=false,help=false,sound=false,audio=null;
+let W=1600,C=800,mode=0,g=null,joined=new Set(),paused=false,help=false;
 let classicSize=defaultClassicSize;
 let phase='menu',left=0,until=0,timer=0,hit=null,choice={},wrong={},startAt=0,elapsed=0;
 const now=()=>performance.now();
-function tone(f,d=.08,end=f){
-  if(!sound||!audio)return;
-  const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;
-  o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+d);
-  v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(.13,t+.006);
-  v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(audio.destination);o.start(t);o.stop(t+d);
-}
-function audioToggle(){
-  sound=!sound;if(sound){audio??=new AudioContext();audio.resume().catch(()=>{});tone(530,.12,800)}draw();
-}
 async function fullscreen(){
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}
   draw();
@@ -528,12 +529,12 @@ function drawCard(parent,id,x,y,d,a,c,action,highlight,extra=''){
   return b;
 }
 function commonTools(playing=false){
+  if(paused||help)return; // Der Dialog hat eigene Bedienelemente.
   if(playing){
+    tool(ui,W-48,852,0,'home','Hauptmenü',home);tool(ui,48,48,180,'home','Hauptmenü',home);
     tool(ui,48,852,0,'pause','Pause',pause);tool(ui,W-48,48,180,'pause','Pause',pause);
   }else{
-    tool(ui,48,852,0,'help','Spielregeln',()=>{help=true;draw()});
-    tool(ui,W-48,48,180,'help','Spielregeln',()=>{help=true;draw()});
-    tool(ui,48,48,180,sound?'sound':'mute','Ton umschalten',audioToggle);
+    tool(ui,48,48,180,'help','Spielregeln',()=>{help=true;draw()});
     tool(ui,W-48,852,0,document.fullscreenElement?'small':'full','Vollbild',fullscreen);
   }
 }
@@ -556,7 +557,7 @@ function menu(){
     const waiting=yes&&joined.size===1&&['gift','potato'].includes(modes[mode][0]);
     const label=waiting?'Bereit':yes?'Start':'Mitspielen';
     const e=button(b,'seat'+(yes?' ready':''),d/2,d/2,d,d,0,label+' · Platz '+(s+1),
-      (waiting?'':svg(yes?'play':'plus'))+label,()=>{if(yes)start();else{joined.add(s);tone(470+s*55);draw()}});
+      (waiting?'':svg(yes?'play':'plus'))+label,()=>{if(yes)start();else{joined.add(s);draw()}});
     e.disabled=waiting;
     e.style.fontSize=d*.146+'px';
     if(yes)button(b,'exit',.91*d,.15*d,54,54,0,'Platz '+(s+1)+' verlassen',svg('x'),()=>{joined.delete(s);draw()});
@@ -711,8 +712,7 @@ function overlay(){
   for(const [yy,a] of [[790,0],[110,180]]){
     button(layer,'pill primary',C,yy,240,76,a,help?'Zurück':'Weiter',help?'Zurück':svg('play')+'Weiter',()=>{if(help){help=false;draw()}else resume()});
     if(!help)tool(layer,C+(a?180:-180),yy,a,'home','Hauptmenü',home);
-    tool(layer,C+(a?-180:180),yy,a,sound?'sound':'mute','Ton umschalten',audioToggle);
-    tool(layer,C+(a?-266:266),yy,a,document.fullscreenElement?'small':'full','Vollbild',fullscreen);
+    tool(layer,C+(a?-180:180),yy,a,document.fullscreenElement?'small':'full','Vollbild',fullscreen);
   }
 }
 function results(){
@@ -729,7 +729,7 @@ function results(){
     e.style.background=colors[s];
     if(s===g.winner)box(b,'',100,21,95,95,0,svg('crown'));
   }
-  tool(ui,48,852,0,'home','Hauptmenü',home);tool(ui,W-48,48,180,'home','Hauptmenü',home);
+  tool(ui,W-48,852,0,'home','Hauptmenü',home);tool(ui,48,48,180,'home','Hauptmenü',home);
 }
 function draw(){
   const focus=document.activeElement?.ariaLabel;
@@ -755,12 +755,12 @@ function schedule(ms){
   clearTimeout(timer);left=ms;until=now()+ms;
   if(phase==='count'){
     const n=Math.ceil(ms/650);
-    timer=setTimeout(()=>{if(n>1){tone(370);schedule((n-1)*650);draw()}else{tone(620,.16,910);if(g.mode==='classic')classicStep('reveal');else{phase='live';startAt=now();draw()}}},ms-(n-1)*650);
+    timer=setTimeout(()=>{if(n>1){schedule((n-1)*650);draw()}else{if(g.mode==='classic')classicStep('reveal');else{phase='live';startAt=now();draw()}}},ms-(n-1)*650);
   }else if(g.mode==='classic')timer=setTimeout(classicNext,ms);
   else if(phase==='show')timer=setTimeout(advance,ms);
 }
 function countdown(){
-  phase='count';tone(370);schedule(1950);draw();
+  phase='count';schedule(1950);draw();
 }
 function resetTransient(){
   cancelAnimationFrame(dialFrame);previousSeat=null;
@@ -788,7 +788,6 @@ function guess(s,k){
   if(!h){
     // Ein noch unterwegs gewesener Tipp auf die vorige Karte soll niemanden sperren.
     if(now()-startAt<110)return;
-    tone(170,.11,80);
     const error=wrong[s]={key:k};draw();
     setTimeout(()=>{if(wrong[s]===error){delete wrong[s];draw()}},620);
   }else if(h.targets?.length>1){choice[s]={ask:h};draw()}
@@ -798,13 +797,13 @@ function accept(h,target){
   if(phase!=='live'||paused)return;
   elapsed+=now()-startAt;hit={...h,target};phase='show';wrong={};
   if(choice[h.seat]?.ask)delete choice[h.seat];
-  tone(620,.13,1050);schedule(390);draw();
+  schedule(390);draw();
 }
 function advance(){
   const wasDuel=!!g.duel,round=g.round;
   applyHit(g,hit,hit.target);
   choice={};wrong={};hit=null;
-  if(g.winner!==null){phase='end';tone(440,.46,1320)}
+  if(g.winner!==null){phase='end';}
   else if((g.duel&&!wasDuel)||round!==g.round){countdown();return}
   else{phase='live';startAt=now()}
   draw();

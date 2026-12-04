@@ -32,7 +32,7 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
 #pause{position:absolute;bottom:2.6%;left:44%;width:12%;height:9%;min-height:44px}
 #tools{position:absolute;bottom:14.5%;left:0;right:0;display:flex;justify-content:center;gap:3vmin}
 #tools button{width:max(12vmin,44px);height:max(12vmin,44px)}
-#tools:has(#home[hidden]){gap:2vmin}
+#tools:has(.mode:not([hidden])){gap:2vmin}
 #tools .mode{width:20vmin;font-size:5.5vmin;font-weight:900}
 #normal{margin-right:15vmin}
 #tools .mode[aria-pressed="true"]{background:#b0fff0;color:#052638;box-shadow:0 .7vmin 0 #051e2c,inset 0 0 0 .55vmin #fff}
@@ -46,6 +46,15 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
 .ende strong{font:950 10vmin/1.2 system-ui,sans-serif;letter-spacing:.02em}
 .ergebnis{font:900 13vmin/1.4 system-ui,sans-serif;color:#ffdc60}
 .nochmal{left:15%;width:70%;background:#ffda33;pointer-events:auto}
+button[aria-label="Hauptmenü"]{border-radius:50%;background:#14203a;color:white;border:2px solid #a7bfda}
+button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
+.games{position:absolute;z-index:4;bottom:2vmin;left:2vmin;display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:2.85em;padding:0 .85em;border:2px solid #a7bfda;border-radius:2em;background:#14203a;color:white;text-decoration:none;white-space:nowrap;font:700 clamp(15px,2.55vmin,64px)/1 Arial,sans-serif;box-shadow:0 .15em .35em #0005;pointer-events:auto}
+.games+.games{inset:2vmin 2vmin auto auto;transform:rotate(180deg)}
+.games svg{width:1.22em;height:1.22em;fill:currentColor;stroke:none}
+.games:focus-visible{outline:3px solid white;outline-offset:3px}
+.games:active{background:#315278}
+.games{bottom:25%;left:3vmin}
+#home{position:absolute;z-index:2;bottom:14.5%;left:6%;width:max(9vmin,44px);height:max(9vmin,44px)}
 </style>
 </head>
 <body>
@@ -182,8 +191,9 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
       <svg viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M7 4l12 8-12 8Z" fill="currentColor"/></svg>
     </button>
+    <a class="games" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h8v8H2zm12 0h8v8h-8zM2 14h8v8H2zm12 0h8v8h-8z"/></svg>Alle Spiele</a>
+    <button id="home" type="button" aria-label="Hauptmenü" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg></button>
     <div id="tools">
-      <button id="home" type="button" aria-label="Zum Start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg></button>
       <button id="turn" type="button" aria-label="Tischseite wechseln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 0 1 15-4l2 2m0-5v5h-5M21 14a9 9 0 0 1-15 4l-2-2m0 5v-5h5"/></svg></button>
       <button id="normal" class="mode" type="button" aria-label="Normale Strömung" aria-pressed="true">1×</button>
       <button id="fast" class="mode" type="button" aria-label="Doppelte Strömung" aria-pressed="false">2×</button>
@@ -534,7 +544,8 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
       title.hidden=started;
       tools.hidden=started&&!paused;
       for(const button of modes)button.hidden=started;
-      home.hidden=!paused;
+      home.hidden=!started;
+      q('.games').hidden=started;
       pause.hidden=!started||over||!!wreck;
       pause.setAttribute('aria-label',paused?'Weiter':'Pause');
       q('#pause svg:first-child').toggleAttribute('hidden',paused);
@@ -647,6 +658,10 @@ button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;s
     });
     q('.nochmal').addEventListener('click',reset);
     home.addEventListener('click',reset);
+    // Ein zweiter Finger erzeugt bei gleichzeitigem Paddeln keinen Klick.
+    home.addEventListener('pointerup',e=>{
+      if(!e.isPrimary&&home.contains(document.elementFromPoint(e.clientX,e.clientY)))reset();
+    });
     pause.addEventListener('click',togglePause);
     const sideKey='river-rush.reverse.v1';
     try{root.classList.toggle('reverse',localStorage.getItem(sideKey)==='1')}catch{}

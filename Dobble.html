@@ -40,11 +40,14 @@ svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-l
 .mode .arrow{width:17%}
 .mode .name{width:66%;font-size:24px;color:#fff;font-weight:950}
 .mode svg{width:30px;height:30px}
-.sizes{gap:4px;padding:4px 5px;border-radius:40px;background:#2d1058;box-shadow:inset 0 0 0 2px #ffffff42}
+.classic-options{gap:12px;font-size:clamp(18px,2.3vw,24px)}
+.sizes{display:flex;align-items:center;flex:1;height:100%;gap:4px;padding:4px 5px;border-radius:40px;background:#2d1058;box-shadow:inset 0 0 0 2px #ffffff42}
 .sizes div{display:grid;place-items:center;width:46px}
 .sizes svg{width:28px;height:28px}
 .sizes button{height:100%;flex:1;border-radius:30px}
 .sizes button[aria-pressed=true]{background:var(--gold);color:var(--deep)}
+.difficulty button:last-child[aria-pressed=true]{background:#ff879f}
+.turning-face{position:absolute;inset:0;border-radius:50%;pointer-events:none}
 .art{display:block;background:var(--pic) center/contain no-repeat;pointer-events:none}
 .title{font-family:"Arial Black",Arial,sans-serif;font-weight:1000;font-style:italic;letter-spacing:-.073em;line-height:1;color:var(--gold);-webkit-text-stroke:.066em #35105e;paint-order:stroke fill;text-shadow:0 .054em 0 #35105e,0 .08em 0 #35105e;filter:drop-shadow(0 3px 0 #fff6ce) drop-shadow(0 -2px 0 #fff6ce) drop-shadow(3px 0 0 #fff6ce) drop-shadow(-3px 0 0 #fff6ce) drop-shadow(0 8px 0 #260b4e);pointer-events:none}
 .spark{background:var(--gold);clip-path:polygon(50% 0,61% 33%,100% 50%,63% 62%,50% 100%,37% 64%,0 50%,37% 35%)}
@@ -166,7 +169,7 @@ function deal(mode,seats,classicSize=defaultClassicSize){
     if(![defaultClassicSize,cards.length].includes(classicSize))throw Error('Ungültige Kartenzahl');
     g.draw.length=classicSize;
     g.table=[g.draw.pop(),g.draw.pop()];
-    g.buzz={seat:null,blocked:[],discard:[]};
+    g.buzz={seat:null,angle:0,blocked:[],discard:[]};
   }else if(mode==='potato')potatoRound(g);
   else if(mode==='triple')refill(g);
   else if(mode==='well'){
@@ -196,10 +199,13 @@ function active(g,p){
 // wandert die linke Karte in genau einen Stapel oder auf den Ablagestapel.
 function classicPair(g){return g.duel?g.duel.pair:g.table}
 function canBuzz(g,p){return active(g,p)&&g.buzz.seat===null&&!g.buzz.blocked.includes(p.seat)}
-function buzz(g,seat){
+function buzz(g,seat,hard=false){
   const p=g.players.find(p=>p.seat===seat);
   if(!p||!canBuzz(g,p))return false;
-  g.buzz.seat=seat;return true;
+  g.buzz.seat=seat;
+  // Pro angenommenem Buzz einmal auslosen. Kleine, kaum sichtbare Drehungen auslassen.
+  g.buzz.angle=hard?(Math.random()<.5?-1:1)*(45+Math.floor(Math.random()*136)):0;
+  return true;
 }
 function classicVerdict(g,symbol){
   const {seat,blocked}=g.buzz;
@@ -210,7 +216,7 @@ function classicVerdict(g,symbol){
 }
 function settleClassic(g,symbol){
   const v=classicVerdict(g,symbol);
-  g.buzz.seat=null;
+  g.buzz.seat=null;g.buzz.angle=0;
   if(v.retry){g.buzz.blocked.push(v.seat);return}
   g.buzz.blocked=[];
   if(g.duel){
@@ -284,7 +290,7 @@ function classicStep(next){
   draw();
 }
 function pressBuzz(s){
-  if(paused||phase!=='live'||!buzz(g,s))return;
+  if(paused||phase!=='live'||!buzz(g,s,classicHard))return;
   elapsed+=now()-startAt;
   classicStep('flight');
 }
@@ -341,6 +347,19 @@ function fly(e,from,to){
     {transform:'translate(-50%,-50%)'}
   ]);
 }
+function turnFace(card){
+  const angle=g.buzz.angle;
+  if(!angle)return;
+  // Nur das Kartenbild drehen. Rand, Zeitring und Touchfläche bleiben zentriert.
+  const face=document.createElement('div');
+  face.className='turning-face';
+  while(card.firstChild)face.append(card.firstChild);
+  card.append(face);
+  const straight={transform:'rotate(0deg)'},turned={transform:'rotate('+angle+'deg)'};
+  face.style.transform=turned.transform;
+  if(phase==='flight')motion(face,[straight,turned]);
+  if(phase==='back')motion(face,[turned,straight]);
+}
 function dial(){
   cancelAnimationFrame(dialFrame);
   if(phase!=='answer'||!g||g.mode!=='classic')return;
@@ -372,7 +391,7 @@ function classicBoard(){
   if(s===null||phase==='back'){
     const one=drawCard(ui,first,...a,0,'#ffdc43',null,null,'reference');
     const two=drawCard(ui,second,...b,0,'white',null,null,'stack next-card');
-    if(phase==='back')fly(one,hand,a);
+    if(phase==='back'){turnFace(one);fly(one,hand,a)}
     if(phase==='reveal'){
       if(previousSeat!==null)fly(one,b,a);
       motion(two,[
@@ -386,14 +405,13 @@ function classicBoard(){
   const solved=hit&&!hit.retry?mark(hit.solution):null;
   drawCard(ui,second,...b,0,'white',null,solved,'stack next-card');
   const [x,y,d]=hand;
-  // Die Karte behält ihre Ausrichtung im Raum. So bleibt das gefundene
-  // Motiv während des Flugs an derselben Stelle auf der Karte.
   const holder=color(box(ui,'place answer',x,y,d,d),colors[s]);
   holder.dataset.seat=s;
   if(phase==='answer')box(holder,'dial',d/2,d/2,d+34,d+34);
   const key=hit?.symbol,selected=key?mark(key,hit.correct?'good':'bad'):null;
   const card=drawCard(holder,first,d/2,d/2,d,0,phase==='answer'?'white':colors[s],phase==='answer'?answerClassic:null,selected,
     hit?(hit.correct?'won':'miss'):'');
+  turnFace(card);
   if(solved&&!hit.correct)card.querySelector('[data-symbol="'+hit.solution+'"]').classList.add('good');
   if(phase==='flight'){fly(holder,a,hand);return}
   if(phase==='answer'){dial();return}
@@ -409,7 +427,7 @@ const angles=[0,0,90,180,180,-90];
 const names='Glühbirne Anker Spinne Baum Babyflasche Bombe Schneemann Lebkuchenmann Lippen Kerze Kaktus Schloss Karotte Springer Katze Hund Ziel Schere Schlüssel Notenschlüssel Clown Marienkäfer Herz Stift Delfin Dinosaurier Hand Drache Blitz Geist Feuer Ahornblatt Blume Schneeflocke Käse Eiswürfel Tropfen Uhr Iglu Mond Schildkröte Sonnenbrille Hammer Auge Vogel Kleeblatt Verkehrsschild Ausrufezeichen Fragezeichen Apfel Sonne Farbkleckse Totenkopf Spinnennetz Auto Yin-Yang Zebra'.split(' ');
 const labels=Object.fromEntries(Object.keys(pictures.images).map((k,i)=>[k,names[i]]));
 const modes=[
- ['classic','Klassisch','Gemeinsames Motiv entdeckt? Buzzern! Sobald die Karte bei dir liegt, hast du 1,5 Sekunden zum Antippen. Der Ring zeigt die Restzeit. Wer falsch tippt oder zu spät ist, setzt für dieses Kartenpaar aus.'],
+ ['classic','Klassisch','Gemeinsames Motiv entdeckt? Buzzern! In Hard dreht sich die Karte im Flug zufällig. Nach der Landung hast du 1,5 Sekunden zum Antippen. Bei einem Fehler setzt du für dieses Paar aus.'],
  ['tower','Der Turm','Tippe auf deiner Karte das Motiv an, das auch in der Mitte liegt. Wer zuerst trifft, bekommt die Mitte als neue Karte. Der höchste Stapel gewinnt.'],
  ['well','Der Brunnen','Tippe auf deiner Karte das Motiv aus der Mitte an. Deine Karte wandert in die Mitte. Wer zuerst alle Karten ablegt, gewinnt.'],
  ['potato','Heiße Kartoffel','Finde auf deiner Karte ein Motiv eines anderen Platzes und tippe es an. Dein Stapel wandert dorthin. Bleibt er bei dir, zählt er gegen dich. Nach fünf Runden gewinnt die kleinste Summe.'],
@@ -488,7 +506,7 @@ function layout(id){
 }
 const faces=cards.map((_,i)=>layout(i));
 let W=1600,C=800,mode=0,g=null,joined=new Set(),paused=false,help=false;
-let classicSize=defaultClassicSize;
+let classicSize=defaultClassicSize,classicHard=false;
 let phase='menu',left=0,until=0,timer=0,hit=null,choice={},wrong={},startAt=0,elapsed=0;
 const now=()=>performance.now();
 async function fullscreen(){
@@ -568,12 +586,21 @@ function menu(){
     btn(b,'name','Regeln · '+modes[mode][1],modes[mode][1],()=>{help=true;draw()});
     btn(b,'arrow','Nächstes Spiel',svg('next'),()=>switchMode(1));
     if(modes[mode][0]==='classic'){
-      const sizes=box(ui,'sizes',C,y+(a?86:-86),232,56,a);
+      const width=Math.min(446,W*.37);
+      const options=box(ui,'classic-options',C,y+(a?86:-86),width,56,a);
+      const sizes=node(options,'sizes');
       sizes.setAttribute('role','group');sizes.ariaLabel='Kartenzahl';
       node(sizes,'',svg('stack'));
       for(const n of [defaultClassicSize,cards.length]){
         const option=btn(sizes,'',n+' Karten',String(n),()=>{classicSize=n;draw()});
         option.setAttribute('aria-pressed',String(n===classicSize));
+      }
+      const difficulty=node(options,'sizes difficulty');
+      difficulty.setAttribute('role','group');difficulty.ariaLabel='Schwierigkeit';
+      for(const hard of [false,true]){
+        const label=hard?'Hard':'Normal';
+        const option=btn(difficulty,'',label,label,()=>{classicHard=hard;draw()});
+        option.setAttribute('aria-pressed',String(hard===classicHard));
       }
     }
     if(joined.size===1&&['gift','potato'].includes(modes[mode][0]))
@@ -818,7 +845,8 @@ ui.addEventListener('pointerdown',e=>{
   const card=e.target.closest('.card.live');
   if(!card||!['live','answer'].includes(phase)||e.timeStamp<startAt-1)return;
   const r=card.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
-  const a=((innerHeight>innerWidth?90:0)+(g.mode==='classic'?0:angles[Number(card.closest('.place').dataset.seat)]))*Math.PI/180;
+  // Touchpunkt aus der gedrehten Ansicht in die ursprüngliche Kartenlage zurückrechnen.
+  const a=((innerHeight>innerWidth?90:0)+(g.mode==='classic'?g.buzz.angle:angles[Number(card.closest('.place').dataset.seat)]))*Math.PI/180;
   card.pick(x*Math.cos(a)+y*Math.sin(a),y*Math.cos(a)-x*Math.sin(a));
 },{passive:false});
 ui.addEventListener('click',e=>{

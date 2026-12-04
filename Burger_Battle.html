@@ -317,6 +317,7 @@ const height={base:29,patty:34,lettuce:33,tomato:27,cheese:29,onion:30,lid:85};
 const fillings=Object.keys(names).filter(k=>k!=='lid');
 const LOOK=6500,BUILD=15000,SLIDE=1280,ARRANGE=480,HOLD=1200;
 const MAX_FILLINGS=7,LOOK_STEP=500,MIN_LOOK=500;
+const DOUBLE_TAP_MS=160;
 let lookTime=LOOK;
 const checkStep=()=>Math.min(360,2500/recipe.length);
 const reviewDuration=()=>SLIDE+ARRANGE+recipe.length*checkStep()+HOLD;
@@ -383,7 +384,7 @@ function nextRound(size=3,duration=LOOK){
  lookTime=duration;
  const previous=recipe;
  do{recipe=order(size)}while(recipe.length===previous.length&&recipe.every((k,i)=>k===previous[i]));
- for(const p of players)Object.assign(p,{active:p.lives>0,items:[],time:null,loss:'',correct:false});
+ for(const p of players)Object.assign(p,{active:p.lives>0,items:[],time:null,loss:'',correct:false,lastTap:null});
  screen('memory');
  const ticket='<div class="ticket">Runde '+round+'<strong>Merken!</strong><div class="dial"><svg viewBox="0 0 100 100"><circle class="arc" cx="50" cy="50" r="43" pathLength="1" fill="none" stroke="#ef4237" stroke-width="9" stroke-dasharray="1 1"/></svg><b></b></div></div>';
  const view=stack(recipe,true)+ticket;
@@ -662,7 +663,7 @@ function fullscreen(){
   b.innerHTML=icon(on?'shrink':'full');
  });
 }
-function act(b){
+function act(b,at){
  if(!b||b.disabled||!b.isConnected||b.closest('[hidden]'))return;
  if(b.dataset.count){select(+b.dataset.count);return}
  const action=b.dataset.action;
@@ -671,7 +672,15 @@ function act(b){
  else if(action==='home')screen('menu');
  else if(action==='full'){
   (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});
- }else change(players[+b.closest('.station').dataset.player],b.dataset.food||action);
+ }else{
+  const p=players[+b.closest('.station').dataset.player],k=b.dataset.food||action;
+  // Manche Touchrahmen melden einen Kontakt zweimal. Den ersten Tipp sofort übernehmen.
+  if(fillings.includes(k)){
+   if(p.lastTap?.food===k&&at-p.lastTap.at<DOUBLE_TAP_MS)return;
+   p.lastTap={food:k,at};
+  }else p.lastTap=null;
+  change(p,k);
+ }
 }
 function release(id){
  const d=drags.get(id);if(!d)return;
@@ -710,12 +719,12 @@ document.addEventListener('pointerup',e=>{
  const d=drags.get(e.pointerId);if(!d)return;
  const {clientX:x,clientY:y}=e;
  const accept=d.b.contains(document.elementFromPoint(x,y))||(d.b.dataset.food&&onPlate(d,x,y));
- release(e.pointerId);if(accept)act(d.b);
+ release(e.pointerId);if(accept)act(d.b,e.timeStamp);
 });
 for(const type of ['pointercancel','lostpointercapture'])document.addEventListener(type,e=>release(e.pointerId));
 window.addEventListener('blur',()=>clearDrags());
 // Maus und Touch wurden schon beim Loslassen verarbeitet. Tastatur und Bedienhilfen senden click ohne Tippfolge.
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)act(b)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)act(b,e.timeStamp)});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('fullscreenchange',fullscreen);
 select(count);fullscreen();

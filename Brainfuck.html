@@ -66,10 +66,11 @@ button>*,a>*{pointer-events:none}
 .cue{flex-direction:column;gap:12px}
 .rule{display:flex;align-items:center;justify-content:center;gap:.3em;line-height:1;color:#fff;font-weight:900;letter-spacing:.02em}
 .rule .ico{width:1.25em;height:1.25em}
-.word{width:100%;border:.11em solid;border-radius:.26em;font:1000 1em/1.06 "Arial Black",Arial,sans-serif;letter-spacing:-.025em;padding:.08em .12em .08em;box-shadow:inset 0 0 0 .045em #080916;-webkit-text-stroke:.09em #080916;paint-order:stroke fill}
+.word{width:100%;border:.11em solid;border-radius:.26em;background:#0b0b19;font:1000 1em/1.06 "Arial Black",Arial,sans-serif;letter-spacing:-.025em;padding:.08em .12em}
 .word.umlaut{padding-block:.16em 0}
-.dial{flex-direction:column;gap:3px}
-.dial svg{width:100%;height:65%}
+.brainRule{display:flex;align-items:center;gap:24px}
+.brainRule>svg{width:145px;flex:none}
+.brainRule strong{color:var(--accent)}
 .wiring{width:100%;height:100%;overflow:visible}
 .lit{animation:pulse 1s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
 @keyframes pulse{to{opacity:.4;transform:scale(1.09)}}
@@ -148,23 +149,37 @@ function bag(values){
  };
 }
 const game='brain',title=['BRAIN','FUCK'],rounds=20;
-const ruleNames={ink:'SCHRIFTFARBE',word:'TEXT',frame:'RAHMEN',background:'HINTERGRUND'};
+const ruleNames={ink:'SCHRIFTFARBE',word:'TEXT',frame:'RAHMEN'};
 const fields=Object.keys(ruleNames);
-// Jede Ansage und jede richtige Taste kommt fünfmal vor, ohne feste Viererfolge.
-function balanced(values){
- const pool=range(rounds).map(i=>values[i%values.length]);
+function balanced(values,count){
+ const cycle=shuffle(values),pool=range(count).map(i=>cycle[i%cycle.length]);
  let order;
  do{order=shuffle(pool)}while(order.some((v,i)=>i>=2&&v===order[i-1]&&v===order[i-2]));
  return order;
 }
+// Vier Runden ohne Gehirn, nie direkt hintereinander. Höchstens sechs normale am Stück.
+function silentRounds(){
+ const gaps=[2,1,1,1,0],slots=new Set();
+ for(let left=rounds-4-gaps.reduce((a,b)=>a+b,0);left>0;left--){
+  gaps[pick(range(gaps.length).filter(i=>gaps[i]<6))]++;
+ }
+ let index=0;
+ for(const gap of gaps.slice(0,-1)){
+  index+=gap;
+  slots.add(index++);
+ }
+ return slots;
+}
 function deck(){
- const answers=balanced(four);
+ const silent=silentRounds(),answers=balanced(four,rounds-silent.size),decoys=shuffle(four);
  let prev;
- return balanced(fields).map((rule,i)=>{
-  const answer=answers[i],card={rule,answer,time:2800-i*65,reveal:880,[rule]:answer};
+ return balanced(fields,rounds).map((rule,i)=>{
+  // Auch ohne Gehirn bleibt die Farbaufgabe vollständig. null bedeutet stillhalten.
+  const color=silent.has(i)?decoys.pop():answers.pop();
+  const card={rule,answer:silent.has(i)?null:color,time:2800-i*65,reveal:880,[rule]:color};
   const others=fields.filter(f=>f!==rule);
   do{
-   const remaining=shuffle(four.filter(k=>k!==answer));
+   const remaining=shuffle(four.filter(k=>k!==color));
    others.forEach((f,j)=>card[f]=remaining[j]);
   }while(prev&&fields.every(f=>card[f]===prev[f]));
   return prev=card;
@@ -173,37 +188,37 @@ function deck(){
 function ruleLabel(r){return '<div class="rule">'+icon(r)+ruleNames[r]+'</div>'}
 function wordBox(t){
  const label=names[t.word],cls=label.includes('Ü')?'word umlaut':'word';
- return '<div class="'+cls+'" style="color:'+colors[t.ink]+';border-color:'+colors[t.frame]+';background-color:'+colors[t.background]+'">'+label+'</div>';
+ return '<div class="'+cls+'" style="color:'+colors[t.ink]+';border-color:'+colors[t.frame]+'">'+label+'</div>';
 }
 function puzzle(t){
  const sides=edges(),solo=sides.length===1,both=sides.some(s=>s%2)&&sides.some(s=>!(s%2));
  let html='';
  for(const s of sides){
-  const horizontal=s%2===0,opposite=sides.includes((s+2)%4);
+  const horizontal=s%2===0;
   // Bei gemischter Belegung brauchen die gedrehten Ansagen seitlich Platz.
-  const w=solo?Math.min(780,horizontal?W*.68:620):both?(horizontal?Math.min(550,W-816):390):horizontal?600:458;
-  const size=Math.min(w/4.15,solo?182:both?111:133);
-  const d=solo?(horizontal?512:W*.41):both?(horizontal?306:294):opposite?(horizontal?341:W*.257):320;
+  const w=both?(horizontal?Math.min(550,W-816):390):horizontal?600:580;
+  const size=Math.min(w/4.15,horizontal?112:131);
+  const d=horizontal?302:both?294:Math.min(480,W*.27);
   html+=oriented(s,d,w,250,'cue','<div style="font-size:'+Math.max(33,size*.38)+'px">'+ruleLabel(t.rule)+'</div><div style="width:100%;font-size:'+size+'px">'+wordBox(t)+'</div>');
  }
- if(!solo&&!both&&sides.includes(0))return html;
- const center=solo?edgePoint(sides[0],sides[0]%2?W*.76:798):[W/2,500];
- const h=solo?235:both?182:200;
- return html+at(...center,h*1.18,h,solo?sides[0]*90:0,'dial',art+'<div class="counter">'+roundLabel()+'</div>');
+ if(t.answer===null)return html;
+ const h=sides.some(s=>s%2===0)?148:Math.min(270,W*.15);
+ return html+at(W/2,500,h*480/340,h,solo?sides[0]*90:0,'mascot signal',art);
 }
 function rules(){
- const sample={ink:1,word:0,frame:3,background:2};
- return '<p>Über dem Wort steht, welche Farbe du antippen sollst.</p><div class="examples">'+
+ const sample={ink:1,word:0,frame:3};
+ return '<div class="brainRule">'+art+'<p>Siehst du das Gehirn in der Mitte, tippe die gefragte Farbe.<br><strong>Fehlt das Gehirn, tippe nichts an.</strong></p></div><div class="examples">'+
  fields.map(r=>'<div class="example">'+ruleLabel(r)+wordBox(sample)+'<div class="sampleKey" style="background:'+colors[sample[r]]+'">'+shape(sample[r])+'</div></div>').join('')+'</div>';
 }
-const scoreHelp='Ein Versuch pro Runde. Richtig gibt 2 Punkte, falsch kostet 1.<br>Der schnellste richtige Tipp bringt 1 Extrapunkt.<br>Im Solo gibt es den Bonus in der ersten Hälfte der Zeit.';
+const scoreHelp='Richtig reagiert? 2 Punkte. Ein falscher Tipp kostet 1 Punkt.<br>Der schnellste richtige Tipp bringt 1 Extrapunkt.<br>Allein gibt es den Bonus in der ersten Hälfte der Zeit.';
 function controls(p){return keys(p)}
 function resetRound(){}
 function report(p,f,el){
  f.className='feedback';
  if(phase==='reveal'){
   f.classList.add(p.delta>0?'ok':p.delta<0?'bad':'gold');
-  f.textContent=p.delta===3?'+3 ⚡':p.delta===2?'+2':p.delta<0?'−1':'Zeit um';
+  const points=p.delta===3?'+3 ⚡':p.delta===2?'+2':p.delta<0?'−1':'Zeit um';
+  f.textContent=task().answer===null?'Nicht tippen · '+points:points;
  }else f.textContent=p.key!==null?'Gewählt':'';
  markKeys(p,el);
 }
@@ -218,11 +233,11 @@ function timeout(){reveal()}
 function scoreRound(){settle(players,task())}
 // Je Platz zählt nur der erste Kontakt. Knapp gleichzeitige Treffer teilen den Bonus.
 function settle(players,task){
- const hits=players.filter(p=>p.key===task.answer);
+ const hits=players.filter(p=>p.key!==null&&p.key===task.answer);
  const first=Math.min(...hits.map(p=>p.ms));
  for(const p of players){
   const correct=p.key===task.answer;
-  const bonus=correct&&(players.length===1?p.ms<=task.time/2:p.ms<=first+85);
+  const bonus=correct&&p.key!==null&&(players.length===1?p.ms<=task.time/2:p.ms<=first+85);
   p.delta=correct?2+Number(bonus):p.key===null?0:-1;
   p.score+=p.delta;
   if(correct)p.hits++;
@@ -234,7 +249,6 @@ const icons={
  ink:'<path d="M1 12Q12-5 23 12 12 29 1 12Z"/><circle cx="12" cy="12" r="3.5"/>',
  word:'<path d="M12 6Q7 3 1 5v15q6-2 11 1 5-3 11-1V5q-6-2-11 1v15"/>',
  frame:'<rect x="3" y="3" width="18" height="18" rx="3" stroke-width="4"/>',
- background:'<rect x="2" y="2" width="20" height="20" rx="3" fill="currentColor" stroke="none"/>',
  plus:'<path d="M12 4v16M4 12h16"/>',close:'<path d="m5 5 14 14M19 5 5 19"/>',
  go:'<path d="M6 3v18l15-9Z" fill="currentColor"/>',pause:'<path d="M8 5v14M16 5v14" stroke-width="5"/>',
  home:'<path d="m2 11 10-9 10 9M5 9v12h5v-7h4v7h5V9"/>',
@@ -353,6 +367,7 @@ const elapsed=()=>Math.max(0,(pausedAt??performance.now())-started);
 function updateClock(){
  if(phase==='menu'||phase==='end')return;
  const ms=elapsed(),pct=(phase==='ask'||phase==='choose')?Math.max(0,1-ms/duration):phase==='count'?1:0;
+ if(game==='wire'&&(phase==='ask'||phase==='choose'))updateLight(ms);
  for(const bar of ui.querySelectorAll('.bar i'))bar.style.transform='scaleX('+pct+')';
  if(phase==='count'){
   const n=String(Math.max(1,Math.ceil((duration-ms)/700)));

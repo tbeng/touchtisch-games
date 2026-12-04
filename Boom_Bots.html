@@ -28,11 +28,13 @@ svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-linejoin:round;str
 .leave{width:8em}
 .pick.ready,.drop{background:linear-gradient(var(--light),var(--c) 44%,var(--c) 76%,var(--mid));color:var(--ink)}
 .pick:active,.leave:active,.drop.pressed{translate:0 .45em;box-shadow:inset 0 .5em 1.2em #080c2859,0 0 2.5em var(--glow)}
-.pad,.drop{position:relative;border-radius:50%;width:var(--control);height:var(--control);margin-bottom:.5em}
-.pad i{position:absolute;inset:0;transform:rotate(var(--a));pointer-events:none}
-.pad i:before{content:'';display:block;background:currentColor;width:22%;height:21%;clip-path:polygon(0 0,100% 50%,0 100%);margin:39.5% 0 0 69%}
-.pad i.active:before{background:white}
-.pad:after{content:'';width:36%;height:36%;border-radius:50%;background:radial-gradient(circle at 39% 24%,var(--light),var(--c) 33%,var(--mid) 76%,var(--shade));box-shadow:0 .42em .3em #050715,0 0 0 .36em #0a1022;transform:translate(var(--x,0),var(--y,0));pointer-events:none}
+.pad,.drop{height:var(--control);margin-bottom:.5em}
+.drop{border-radius:50%;width:var(--control)}
+.pad{width:16em;border-radius:2em;background:linear-gradient(var(--glow),transparent),#151c33;box-shadow:0 .38em var(--shade)}
+.pad svg{width:7em;height:7em;pointer-events:none}
+.pad .arrow,.pad.moving .swipe{display:none}
+.pad.moving{background:var(--c);color:var(--ink);justify-content:space-around}
+.pad.moving .arrow{display:block;width:5.6em;height:5.6em;transform:rotate(var(--direction));stroke-width:3.2}
 .drop svg{width:100%;height:100%;pointer-events:none;stroke:none}
 .status{min-width:13em;text-align:center;display:grid;justify-items:center;gap:.12em}
 .status canvas{width:5.3em;height:5.3em}
@@ -45,13 +47,14 @@ svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-linejoin:round;str
 .pick,.leave{border-radius:1.6em;border-width:.32em}
 .pick:not(.ready){background:linear-gradient(#313253,#15162c 62%);box-shadow:inset 0 .28em #ffffff25,0 .65em var(--shade),0 1em .15em #060717}
 .pick canvas{width:8em;height:8em}
-.pad{background:radial-gradient(circle,#242e47 21%,#131a2d 22%,#30394c 66%,#0c1022 68%);box-shadow:0 .38em var(--shade),inset 0 0 0 .37em #080b19,inset 0 .6em .4em #ffffff26}
 .drop{box-shadow:inset 0 .45em .2em #ffffff6e,inset 0 -.45em var(--mid),0 .55em var(--shade),0 .85em .2em #020618}
 body.ingame .tool{width:calc(6.2 * var(--u));top:calc(.65 * var(--u));bottom:auto}
 body.ingame #home,body.ingame #pause{top:auto;bottom:calc(.65 * var(--u))}
-body.playing .seat{gap:21em}
-body:not(.playing) #clockN{margin-left:calc(-38 * var(--u))}
-body:not(.playing) #clockS{margin-left:calc(38 * var(--u))}
+body.playing .seat{gap:2.25em}
+body{--clock-offset:calc(38 * var(--u))}
+body.playing{--clock-offset:calc(26 * var(--u))}
+#clockN{margin-left:calc(-1 * var(--clock-offset))}
+#clockS{margin-left:var(--clock-offset)}
 body.ingame:not(.playing) .seat:not(:empty){background:#0b1025ee;border-radius:1.6em;padding:.45em 1em}
 button[aria-label="Hauptmenü"]{border-radius:50%;background:#14203a;color:white;border:2px solid #a7bfda}
 button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
@@ -849,7 +852,7 @@ const icon=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"
 const playIcon=icon('M7 4l12 8-12 8Z');
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
 $('home').onclick=()=>{joined.clear();g=null;mode='menu';paused=false;final=false;countdown=0;parts.length=0;refresh();layout()};
-// Auch bei gehaltenem Steuerkreuz mit einem weiteren Finger ins Menü.
+// Auch beim Wischen mit einem weiteren Finger ins Menü.
 $('home').onpointerup=e=>{
  if(!e.isPrimary&&e.currentTarget.contains(document.elementFromPoint(e.clientX,e.clientY)))e.currentTarget.click();
 };
@@ -1076,9 +1079,8 @@ function input(p,tapped=-1){
  if(tapped>=0&&countdown<=0)p.tap=tapped;
  const pad=places[p.id].querySelector('.pad');
  if(pad){
-  const local=p.control<0?-1:(p.control-p.id+4)%4;
-  pad.style.setProperty('--x',(X[local]||0)*69+'%');pad.style.setProperty('--y',(Y[local]||0)*69+'%');
-  [...pad.children].forEach((el,d)=>el.classList.toggle('active',d===local));
+  pad.classList.toggle('moving',p.control>=0);
+  pad.style.setProperty('--direction',((p.control-p.id+4)%4)*90+'deg');
  }
  places[p.id].querySelector('.drop')?.classList.toggle('pressed',[...hands.values(),...keys.values()].some(h=>h.id===p.id&&h.drop));
 }
@@ -1086,21 +1088,35 @@ function release(e){
  const h=hands.get(e.pointerId);if(!h)return;
  hands.delete(e.pointerId);
  const p=g?.players.find(p=>p.id===h.id);
- if(p){if(e.type==='pointercancel'&&!h.drop)p.tap=-1;input(p)}
+ if(p){if(e.type!=='pointerup'&&!h.drop)p.tap=-1;input(p)}
 }
 for(const event of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(event,release);
 function addPad(el,p){
- const pad=button(el,'pad',teams[p.id].name+' – Steuerkreuz');
- for(let d=0;d<4;d++){const a=document.createElement('i');a.style.setProperty('--a',d*90+'deg');pad.append(a)}
+ const pad=button(el,'pad',teams[p.id].name+' – Zum Laufen wischen und halten');
+ // Repeat the active arrow so the hand can cover either end of the strip.
+ const arrow='<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+ pad.innerHTML='<svg class="swipe" viewBox="0 0 32 32" aria-hidden="true"><path d="M11 7l5-5 5 5M25 11l5 5-5 5M21 25l-5 5-5-5M7 21l-5-5 5-5"/></svg>'+arrow+arrow;
+ pad.onpointerdown=e=>{
+  e.preventDefault();
+  if([...hands.values()].some(h=>h.id===p.id&&!h.drop))return;
+  pad.setPointerCapture(e.pointerId);
+  hands.set(e.pointerId,{id:p.id,d:-1,x:e.clientX,y:e.clientY});
+ };
  function slide(e){
-  const h=hands.get(e.pointerId);if(!h||h.drop)return;
-  const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-  // Pointer coordinates already include the rotation of this seat.
-  const d=Math.hypot(x,y)<r.width*.105?-1:Math.abs(x)>Math.abs(y)?(x>0?0:2):(y>0?1:3);
+  const h=hands.get(e.pointerId);if(!h||h.drop||h.id!==p.id)return;
+  // Work in screen coordinates. Only the feedback arrows rotate with the seat.
+  const x=e.clientX-h.x,y=e.clientY-h.y,length=Math.hypot(x,y),threshold=Math.max(4,.85*u);
+  if(length<threshold)return;
+  // Let the origin follow long strokes so a short turn or reversal always
+  // works. Favour the current axis near diagonals to avoid unwanted turns.
+  const reach=Math.min(1,1.25*threshold/length);
+  h.x=e.clientX-x*reach;h.y=e.clientY-y*reach;
+  const bias=h.d<0?1:h.d%2?1.25:.8;
+  const d=Math.abs(x)>=Math.abs(y)*bias?(x>0?0:2):(y>0?1:3);
   if(h.d===d)return;h.d=d;input(p,d);
  }
- pad.onpointerdown=e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);hands.set(e.pointerId,{id:p.id,d:-1});slide(e)};
  pad.onpointermove=slide;
+ pad.onpointerup=slide;
 }
 function pressDrop(p){
  if(mode==='play'&&!paused&&countdown<=0&&place(g,p))events();

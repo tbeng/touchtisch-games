@@ -106,8 +106,8 @@ function visibility(g,b){
 }
 function match(n,w){
   const ids=n===2?[0,3]:n===3?[0,1,2]:[0,1,2,3];
-  const g={w,round:1,wave:1,players:ids.map(id=>({id,total:0,earned:0})),
-    bodies:[],phase:'aim',timer:0,paused:false,events:[],time:0};
+  const g={w,round:1,wave:1,players:ids.map(id=>({id,total:0,shots:[]})),
+    bodies:[],phase:'aim',timer:0,paused:false,events:[],time:0,scoredAt:-Infinity};
   prepare(g);
   return g;
 }
@@ -220,22 +220,30 @@ function physics(g,dt){
   }
   return bs.some(b=>b.vx||b.vy);
 }
-function finishRound(g){
+const roundPoints=p=>p.shots.reduce((sum,value)=>sum+value,0);
+function scoreShot(g){
+  // Snapshot once, when the last piece stops. Later collisions cannot change
+  // an earlier score, and a piece that stays in the house scores again.
   for(const p of g.players){
-    p.earned=g.bodies.reduce((s,b)=>s+(b.id===p.id?points(g,b):0),0);
-    p.total+=p.earned;
+    p.shots[g.wave-1]=g.bodies.reduce((s,b)=>s+(b.id===p.id?points(g,b):0),0);
   }
+  g.scoredAt=g.time;
+}
+function finishRound(g){
+  for(const p of g.players)p.total+=roundPoints(p);
   g.phase='score';g.timer=2.25;g.events.push({type:'score'});
 }
 function nextRound(g){
   if(g.phase!=='between')return;
+  for(const p of g.players)p.shots=[];
+  g.scoredAt=-Infinity;
   g.round++;g.wave=1;g.bodies=[];prepare(g);
 }
 function tick(g,dt){
   if(g.paused)return;
   g.time+=dt;
   if(g.phase==='slide'){
-    if(!physics(g,dt)){g.phase='settle';g.timer=SETTLE}
+    if(!physics(g,dt)){scoreShot(g);g.phase='settle';g.timer=SETTLE}
     return;
   }
   if(g.timer<=0)return;
@@ -440,12 +448,22 @@ function edgeInfo(g,top){
   for(const p of g.players){
     const t=teams[p.id];if((t.sy>0)!==top)continue;
     local(t.sx>0?g.w*.19:g.w*.81,top?40:H-40,top?Math.PI:0,()=>{
-      rect(-102,-30,204,60,22,navy,t.color,4);
-      mark(p.id,-74,0,13);
-      label(p.total,-38,-1,32);
+      rect(-142,-33,284,66,22,navy,t.color,4);
+      mark(p.id,-118,0,13);
+      label('GESAMT',-66,-15,15,'#b9eaff');
+      label(p.total,-66,11,29);
+      label('RUNDE',8,-15,15,'#ffda43');
+      label(roundPoints(p),8,11,29,'#ffda43');
       const aiming=['aim','count'].includes(g.phase);
       const word=aiming?(p.ready?'BEREIT':p.drag?'ZIELEN':'ZIEHEN'):t.name.toUpperCase();
-      label(word,39,0,20,p.ready&&aiming?'#7dffb8':white);
+      label(word,89,0,19,p.ready&&aiming?'#7dffb8':white);
+      const age=g.time-g.scoredAt;
+      if(age<1.55&&p.shots.length){
+        const gain=p.shots.at(-1),y=-87+22*Math.min(1,age/1.55);
+        c.globalAlpha=clamp((1.55-age)/.35,0,1);
+        rect(-30,y-22,76,44,18,navy,t.color,3);
+        label('+'+gain,8,y,29,gain?'#ffda43':'#b9eaff');
+      }
     });
   }
 }
@@ -454,15 +472,15 @@ function results(g){
   const winners=g.players.filter(p=>p.total===best);
   rect(0,0,g.w,H,0,'#021733a8');
   for(const top of [false,true])local(g.w/2,top?H*.29:H*.71,top?Math.PI:0,()=>{
-    const w=g.players.length*152+44;
-    rect(-w/2,-134,w,268,34,'#082857f7','#b0f9ff',4);
-    label(end?(winners.length===1?teams[winners[0].id].name+' gewinnt!':'Gleichstand!'):'Runde '+g.round,0,-91,41,'#ffda43');
+    const w=g.players.length*186+40;
+    rect(-w/2,-143,w,286,34,'#082857f7','#b0f9ff',4);
+    label(end?(winners.length===1?teams[winners[0].id].name+' gewinnt!':'Gleichstand!'):'Runde '+g.round,0,-101,41,'#ffda43');
     g.players.forEach((p,i)=>{
-      const x=(i-(g.players.length-1)/2)*152,win=end&&p.total===best;
-      if(win)dot(x,-11,47,'#ffd647',white,3);
-      penguin(p.id,x,-11,Math.PI/2,win?Math.sin(g.time*10):.25,false,1.1);
-      label(p.total,x,60,43,win?'#ffda43':white);
-      label('+'+p.earned,x,101,24,'#98edff');
+      const x=(i-(g.players.length-1)/2)*186,win=end&&p.total===best;
+      if(win)dot(x,-22,47,'#ffd647',white,3);
+      penguin(p.id,x,-22,Math.PI/2,win?Math.sin(g.time*10):.25,false,1.1);
+      label(p.shots.join(' + ')+' = '+roundPoints(p),x,48,21,'#ffda43');
+      label('Gesamt '+p.total,x,100,28,white);
     });
   });
 }
@@ -565,7 +583,9 @@ function updateUI(){
   for(const el of document.querySelectorAll('.advance'))el.textContent=action;
   $('status').textContent=g?'Runde '+g.round+', Schuss '+g.wave+'. '+(paused?'Pause':result?action:
     phase==='aim'?g.players.filter(p=>p.ready).length+' von '+g.players.length+' bereit':
-    ({count:'Countdown',snap:'Start',slide:'Auf dem Eis',settle:'Ausrollen',score:'Wertung'})[phase]):'Spieler wählen';
+    ({count:'Countdown',snap:'Start',slide:'Auf dem Eis',settle:'Wurf gewertet',score:'Wertung'})[phase])+
+    (['settle','score','between','end'].includes(phase)?'. '+g.players.map(p=>
+      teams[p.id].name+' im Wurf '+p.shots.at(-1)+', Runde '+roundPoints(p)+', gesamt '+p.total).join('. '):''):'Spieler wählen';
   if(result||paused||['between','end'].includes(old))layout();
 }
 function start(n){

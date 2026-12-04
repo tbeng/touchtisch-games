@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#301622">
+<title>Burger Battle · Touchtisch</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+:root{--ink:#301622;--cream:#fff3ce;--yellow:#ffcd38;--red:#dc3737;--check:conic-gradient(#fff4d6 25%,transparent 0 50%,#fff4d6 0 75%,transparent 0) 0 0/5vh 5vh}
+body{margin:0;overflow:hidden;background:var(--ink);color:var(--ink);font:800 2.5vmin "Segoe UI",Arial,sans-serif;overscroll-behavior:none}
+[hidden]{display:none!important}
+svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center;border:.38vh solid var(--ink);border-radius:1.7vh;background:var(--cream);box-shadow:0 .57vh var(--ink);padding:0}
+button:active:not(:disabled),a:active,.pressed{translate:0 .35vh;box-shadow:0 .15vh var(--ink);filter:brightness(1.08)}
+button:focus-visible,a:focus-visible{outline:.5vh solid #00b4ff;outline-offset:.16vh}
+button:disabled{cursor:default}
+.poster{position:absolute;inset:0;background:radial-gradient(ellipse,#ff6642 0%,transparent 70%),repeating-conic-gradient(from -8deg at 50% 48%,#ffffff09 0deg 10deg,transparent 10deg 20deg),#d02735}
+.poster:before,.poster:after{content:"";position:absolute;top:0;bottom:0;width:5vh;background:var(--check);border-inline:.45vh solid var(--ink);pointer-events:none}
+.poster:before{left:2vh}.poster:after{right:2vh}
+#menu{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.8vh}
+.reverse{transform:rotate(180deg)}
+.brand{width:min(83vw,143vh);height:52vh;filter:drop-shadow(0 1vh 0 #7d192b66)}
+.toolbar{position:absolute;display:flex;gap:1.5vh;top:3vh;left:10vh;right:10vh;align-items:center}
+.toolbar a{margin-right:auto;gap:1vh;padding:0 2vh;height:7.2vh;font-size:2.35vh}
+.toolbar a svg{width:3vh}
+.square{width:7.2vh;height:7.2vh;padding:1.55vh}
+.fullscreen svg,[data-action=turn] svg,.undo svg,.primary svg:has([href="#rotate"]){fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.options{display:flex;align-items:center;gap:1.45vh;color:var(--cream);font-size:3.4vh;text-shadow:0 .29vh var(--ink)}
+.options span{margin-right:1vh}
+.options button{width:8vh;height:7.6vh;background:#5a1e2b;border-color:var(--ink);font-size:4vh}
+.options [aria-pressed=true]{background:var(--yellow);color:var(--ink);transform:translateY(-.35vh);box-shadow:0 .95vh var(--ink)}
+.primary{background:var(--yellow);font-size:4.1vh;font-weight:1000;letter-spacing:.035em;height:10vh;min-width:38vh;border-radius:6vh;gap:1.8vh;padding:0 3vh;box-shadow:0 .75vh var(--ink),inset 0 .55vh #fff19e,inset 0 -.65vh #ef9821}
+.primary svg{width:3.4vh}
+#table,#memory,#end{position:absolute;inset:0}
+.side{position:absolute;inset:auto 0 0;height:44%;display:flex;justify-content:center;gap:1vh;padding:.8vh 1vh 1vh}
+.north{top:0;bottom:auto;transform:rotate(180deg)}
+.station{position:relative;flex:1;min-width:0;display:grid;grid-template-columns:48% 52%;grid-template-rows:minmax(0,1fr);padding:1.1vh;border-radius:2.6vh;background:var(--team);box-shadow:inset 0 .38vh #ffffff87,inset 0 -.45vh #0002}
+.counter{display:grid;grid-template-rows:7vh minmax(0,1fr) 6.4vh;align-items:center;justify-items:center;min-width:0;padding-right:1vh}
+.score{display:flex;align-items:center;justify-content:center;gap:1.7vh;white-space:nowrap;font-size:min(2.2vw,3.1vh);line-height:1}
+.hearts{display:flex;gap:.25vh}
+.hearts svg{width:min(3vw,4.3vh);height:4.3vh;color:#ff3653;filter:drop-shadow(0 .2vh 0 var(--ink))}
+.hearts .lost{color:#3016223d;filter:none}
+.plate{position:relative;width:100%;height:100%;min-height:0;display:grid;place-items:center}
+.plate:before{content:"";position:absolute;bottom:5%;width:85%;height:25%;border-radius:100%;background:#fffaf0;box-shadow:0 0 0 .4vh var(--ink),0 .64vh 0 #b0dbd8,0 .99vh 0 var(--ink),0 1.5vh 0 #30162225,inset 0 0 0 .65vh white,inset 0 0 0 .96vh #319992}
+.plate:after{content:"";position:absolute;bottom:12%;height:13%;width:64%;border-radius:100%;background:#47253233}
+.plate .stack{position:absolute;z-index:1;bottom:13%;height:88%;width:82%;overflow:visible}
+.stack .drop{animation:drop .13s ease-out}
+@keyframes drop{from{transform:translateY(-16px)}to{transform:translateY(0)}}
+.controls{width:100%;display:flex;align-items:center;justify-content:space-evenly;font-size:2.8vh;font-variant-numeric:tabular-nums}
+.undo{width:34%;height:6vh;padding:1.1vh;border-width:.3vh;box-shadow:0 .35vh var(--ink)}
+.undo:disabled{opacity:.46}
+.tray{min-width:0;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:1.15vh;padding:1vh 1vh 1.5vh;background:#311724;border-radius:2vh}
+.food{position:relative;min-height:0;min-width:0;padding:.6vh .4vw;border:none;border-radius:1.2vh;background:#fff3d6;box-shadow:0 .48vh #c69974,inset 0 .28vh white}
+.food svg{max-height:100%;filter:drop-shadow(0 .28vh 0 #57203036)}
+.food[data-food=lid]{background:#83edac;box-shadow:0 .48vh #39926e,inset 0 .28vh #dbffe0}
+.food:disabled{background:#d8ccbb;box-shadow:0 .48vh #9e897f}
+.food:disabled svg{opacity:.48}
+.food.ready{animation:ready .4s ease-out}
+@keyframes ready{50%{background:#fff47e;transform:scale(1.035)}}
+.ghost{position:fixed;pointer-events:none;width:17vh;height:10vh;transform:translate(-50%,-72%);z-index:8;filter:drop-shadow(0 .6vh .3vh #0006)}
+.target .plate:before{outline:.75vh solid #fff}
+.band{position:absolute;top:44%;height:12%;width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 2vh;color:var(--cream);background:#301622}
+.band .square{color:var(--ink);box-shadow:none;border:0;z-index:2}
+.band:before{content:"";position:absolute;inset:0 12vh;background:var(--check);background-size:3vh 3vh;height:3vh;top:4.5vh;opacity:.32}
+.readout{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:2vh;background:var(--ink);padding:0 3vh;white-space:nowrap}
+.readout svg{width:11vh;height:10vh}
+.readout span{font-size:2.8vh;min-width:25vh;text-align:center;font-variant-numeric:tabular-nums}
+.readout b{color:var(--yellow);margin-left:1.3vh}
+.solo .side:not(.north){height:69%;padding-bottom:2vh}
+.side .station:only-child{max-width:152vh}
+.side .station:only-child .tray{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+.side .station:only-child .food{padding:1.2vh .5vw}
+.solo .station{max-width:min(155vh,96vw);padding:2vh}
+.solo .band{top:12%}
+.solo .counter{grid-template-rows:10vh minmax(0,1fr) 10vh}
+.solo .readout .reverse{display:none}
+.message{grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;background:#fff3d6;border:.42vh solid var(--ink);border-radius:2vh;text-align:center;font-size:min(2.3vw,3.7vh)}
+.message .badge{width:9vh;height:9vh}
+.message .stack{height:60%;width:89%;min-height:0}
+.message small{font-size:2.45vh}
+.out{filter:saturate(.32);opacity:.7}
+.out .message{background:#301622;color:#fff3d6}
+.verdict{font-size:min(2.1vw,3.1vh);text-align:center}
+#memory{z-index:3}
+.order{position:absolute;inset:auto 8vh 0;height:50%;display:flex;align-items:center;justify-content:center;gap:5vh;color:var(--cream);overflow:hidden}
+.order.north{top:0;bottom:auto}
+.order .stack{width:min(43vw,57vh);height:91%;filter:drop-shadow(0 .75vh 0 #7b192a88)}
+.ticket{width:32vh;text-align:center;font-weight:900;font-size:3.1vh;text-transform:uppercase;letter-spacing:.05em;text-shadow:0 .34vh var(--ink)}
+.ticket strong{display:block;font:italic 1000 5.8vh/1.2 "Segoe UI",Arial,sans-serif;letter-spacing:-.04em;color:var(--yellow);-webkit-text-stroke:.16vh var(--ink)}
+.dial{position:relative;width:16vh;height:16vh;margin:1.8vh auto 0;background:var(--cream);border-radius:50%;box-shadow:0 0 0 .5vh var(--ink),0 .94vh var(--ink)}
+.dial b{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink);font-size:8vh;line-height:1;text-shadow:none;letter-spacing:0}
+.arc{transform:rotate(-90deg);transform-origin:center}
+#memory.single .order{height:100%}
+#memory.single .stack{height:78%;width:min(55vw,74vh)}
+#memory .square,#end .square{position:absolute;left:10vh;top:50%;transform:translateY(-50%);z-index:2}
+.finish{position:absolute;inset:auto 0 0;height:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;color:var(--cream);text-shadow:0 .35vh var(--ink)}
+.finish.north{top:0;bottom:auto}
+.finish.single{height:100%}
+.finish svg.cup{width:18vh;height:16vh;filter:drop-shadow(0 .45vh var(--ink))}
+.finish.single svg.cup{width:31vh;height:28vh}
+.finish strong{font:italic 1000 min(6.5vw,7vh)/1 "Segoe UI",Arial,sans-serif;letter-spacing:-.035em;-webkit-text-stroke:.17vh var(--ink)}
+.finish button{color:var(--ink);height:8vh;font-size:3.3vh}
+@media(max-aspect-ratio:6/5){.station{padding:.6vh}.score{gap:.7vh}.readout{gap:1vh;padding:0 1vh}.readout span{font-size:2.4vw;min-width:0}.order{gap:1vh}.poster:before,.poster:after{display:none}.toolbar{left:2vh;right:2vh}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<linearGradient id="bread" x2="0" y2="1"><stop stop-color="#ffe07a"/><stop offset=".46" stop-color="#ffa52c"/><stop offset="1" stop-color="#ed641d"/></linearGradient>
+<linearGradient id="beef" x2="0" y2="1"><stop stop-color="#b9582c"/><stop offset=".6" stop-color="#873721"/><stop offset="1" stop-color="#522024"/></linearGradient>
+<g id="seed" transform="rotate(-28)"><ellipse rx="6" ry="2.9" cy="1.7" fill="#b95b20"/><ellipse rx="6" ry="2.9" fill="#fffaad"/></g>
+<!-- Die Unterkante jeder Schicht liegt bei y = 0. -->
+<g id="base" stroke="#301622" stroke-width="5" stroke-linejoin="round">
+ <path d="M-96-33Q-102-57 0-58T96-33L91-15Q87 0 0 0T-91-15Z" fill="url(#bread)"/>
+ <path d="M-90-27Q-83-8 0-9T92-29L87-15Q81-3 0-3T-88-17Z" fill="#cb471b" stroke="none"/>
+ <ellipse cy="-36" rx="95" ry="20" fill="#ffd577" stroke-width="4"/>
+ <path d="M-79-37Q-66-48-20-48M-76-18l12 3" fill="none" stroke="#fff3aa" stroke-width="5" stroke-linecap="round"/>
+ <path d="M-34-33h4m19-7h5m31 11h4m14-10h8m-102 12h3" stroke="#e59736" stroke-width="4" stroke-linecap="round"/>
+</g>
+<g id="lid" stroke="#301622" stroke-width="5">
+ <path d="M-97-24C-96-67-52-84 0-84S94-66 97-24Q100-1 0 0T-97-24Z" fill="url(#bread)"/>
+ <path d="M-94-25Q-85-5-2-10Q93-12 86-48Q98-29 93-19Q85-4 0-3Q-95-3-94-25" fill="#cf4817" stroke="none"/>
+ <path d="M-82-35Q-76-53-56-60m9-4 5-2" stroke="#fff1a0" fill="none" stroke-width="6" stroke-linecap="round"/>
+ <g stroke="none"><use href="#seed" transform="translate(-32 -54)"/><use href="#seed" transform="translate(-10 -70) rotate(54)"/><use href="#seed" transform="translate(16 -53) rotate(8)"/><use href="#seed" transform="translate(38 -65) rotate(43)"/><use href="#seed" transform="translate(62 -45) rotate(90)"/><use href="#seed" transform="translate(-57 -29) rotate(30)"/><use href="#seed" transform="translate(-9 -32) rotate(94)"/><use href="#seed" transform="translate(39 -26) rotate(-5)"/></g>
+</g>
+<g id="patty" stroke="#301622" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M-97-31Q-96-44-78-46Q-65-55-47-52Q-26-59-7-55Q18-60 33-54Q55-57 69-49Q99-47 99-29L98-18Q96-7 79-9Q63-1 44-4Q27 2 9-1Q-11 3-28-2Q-44 1-58-5Q-77-3-84-10Q-101-10-97-31Z" fill="url(#beef)"/>
+ <path d="M-92-28Q-88-49-16-51T93-33Q100-21 39-17Q-71-9-92-28Z" fill="#bd6031" stroke="none"/>
+ <path d="m-76-28 24-15m0 22 39-26m-9 28 42-28m-9 28 36-24m-4 21 27-17" stroke="#62251e" stroke-width="8"/>
+ <path d="m-84-19 7 3m13 3 3 1m21 1h5m17 3h2m23-1h6m21-1 3-1m20-3h4m13-3 8-4" stroke="#e98841" stroke-width="3.6"/>
+ <path d="M-83-34q4-5 14-6m75-5 8 1" stroke="#ffae60" stroke-width="4"/>
+</g>
+<g id="tomato" stroke="#301622" stroke-width="5" stroke-linejoin="round">
+ <path d="M-94-33H94v15Q93 0 0 0T-94-19Z" fill="#e92426"/>
+ <path d="M-89-18Q-47 3 91-18Q92-4 0-3T-89-18" fill="#ae1227" stroke="none"/>
+ <ellipse cy="-31" rx="94" ry="19" fill="#ff5640"/>
+ <path d="M-75-32Q-68-41-15-42L-30-32ZM-67-26l40-1 15 8q-42 0-55-7M16-42Q65-41 74-32H29ZM13-19l17-8 38 1q-19 7-55 7" stroke="none" fill="#d61530"/>
+ <path d="M-55-36h5m11-1h4m-12 14 5-1m9 1 5 1m61-15h4m10 1 5 1m-18 12 5-1m9 0h4" stroke="#ffcb68" stroke-width="3" stroke-linecap="round"/>
+ <path d="M-82-19q5 4 19 5m10 2h4" stroke="#ff9980" stroke-width="5" fill="none" stroke-linecap="round"/>
+</g>
+<g id="cheese" stroke="#301622" stroke-width="4.8" stroke-linejoin="round">
+ <path d="M-104-31-17-51l119 17v11L74-17 69-7Q64 2 58-6L54-13 5-2Q-4 2-11-5L-26-16-104-21Z" fill="#ffaf08"/>
+ <path d="M-103-31-17-51l119 17L66-24 0-10-25-22Z" fill="#ffe539" stroke-width="3"/>
+ <path d="m-78-31 59-13 22 3m-26 14 20 10 24-5" fill="none" stroke="#fff799" stroke-width="4" stroke-linecap="round"/>
+ <g fill="#f5ac00" stroke="none"><ellipse cx="38" cy="-32" rx="10" ry="3.7"/><ellipse cx="17" cy="-28" rx="4" ry="2"/><ellipse cx="-36" cy="-32" rx="6" ry="2.3"/></g>
+</g>
+<g id="lettuce" stroke="#301622" stroke-width="5" stroke-linejoin="round">
+ <path d="M-99-25Q-116-43-87-42Q-82-55-63-49Q-50-65-31-53Q-8-65 4-54Q21-62 35-51Q59-61 68-47Q89-50 90-38Q116-36 99-21Q109-5 82-12Q71 3 54-9Q38 5 19-8Q2 9-16-7Q-38 4-48-10Q-67 0-77-13Q-110-6-99-25Z" fill="#4cb628"/>
+ <path d="M-97-35Q-86-39-81-38Q-74-50-59-43Q-46-58-31-47Q-9-60 3-48Q20-57 34-45Q52-54 66-40Q80-46 86-31Q105-31 96-24Q82-31 72-17Q55-31 39-14Q28-26 4-14Q-10-25-25-14Q-39-30-57-16Q-78-31-90-21Z" fill="#a6ed32" stroke="none"/>
+ <path d="M-92-24q16-14 30-1m12-9q9-11 23-3m23 12q10-7 19 0m22-10q12-7 21 0m18 10 7-3" fill="none" stroke="#e1ff83" stroke-linecap="round"/>
+ <path d="M-78-13q4-6 2-9m28 12q3-7 0-10m32 13-3-9m38 8 4-8m31 7 5-10m23 7-2-6" fill="none" stroke="#187728" stroke-width="4" stroke-linecap="round"/>
+</g>
+<g id="ring" stroke="#301622" stroke-width="4" stroke-linejoin="round">
+ <path d="M-52-22H52v11Q51 1 0 0T-52-11Z" fill="#ad4ad7"/>
+ <ellipse cy="-22" rx="52" ry="13" fill="#f6b5ff"/>
+ <ellipse cy="-22" rx="33" ry="6.7" fill="#8328a0" stroke-width="2.6"/>
+ <path d="M-27-20q28-6 54 0-26 5-54 0" fill="#ffe0ff" stroke="none"/>
+ <path d="M-43-13l12 3m7 1h3" stroke="#ffe2ff" stroke-linecap="round"/>
+</g>
+<g id="onion"><use href="#ring" transform="translate(-44 -9) rotate(-4)"/><use href="#ring" transform="translate(45 -9) rotate(5)"/><use href="#ring" transform="translate(0 1)"/></g>
+<g id="heart" stroke="#301622" stroke-width="2.2" stroke-linejoin="round"><path fill="currentColor" d="M16 29C11 24 2 18 2 10A7.6 7.6 0 0 1 16 6a7.6 7.6 0 0 1 14 4c0 8-9 14-14 19Z"/><path d="M6 12Q5 8 9 7" fill="none" stroke="#fff" stroke-linecap="round"/></g>
+<g id="home" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></g>
+<path id="grid" fill="currentColor" d="M1 1h9v9H1zm13 0h9v9h-9zM1 14h9v9H1zm13 0h9v9h-9z"/>
+<g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+ <path id="full" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
+ <path id="shrink" d="M9 3v6H3m12-6v6h6m0 6h-6v6m-6 0v-6H3"/>
+ <path id="rotate" d="M3 10a9 9 0 0 1 15-4l2 2m0-6v6h-6M21 14a9 9 0 0 1-15 4l-2-2m0 6v-6h6"/>
+ <path id="undo" d="M9 4 2 11l7 6M2 11h11q9 0 8 9"/>
+</g>
+<path id="play" d="M4 3Q4 0 7 2L22 11Q24 12 22 14L7 22Q4 24 4 21Z" fill="currentColor"/>
+<g id="ok"><circle cx="12" cy="12" r="10.9" fill="#63e49c" stroke="#301622" stroke-width="1.6"/><path d="m6.5 12 4 4 7-8" fill="none" stroke="#301622" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="bell" stroke="#301622" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M-42 25Q-41-12-4-17V-24h-6v-6h20v6H4v7Q41-12 42 25Z" fill="#ffbe23"/>
+ <path d="M-34 18Q-26-13 2-11Q29-7 31 4Q7 17-34 18" fill="#ffe771" stroke="none"/>
+ <path d="M-23 2q5-6 13-8" stroke="white" fill="none"/>
+ <rect x="-48" y="22" width="96" height="10" rx="5" fill="#fff1bd"/>
+ <path d="m-31-19-8-10m-1 18-13-5m84-3 8-10m1 18 13-5" stroke="#ffcf36" stroke-width="4"/>
+</g>
+<path id="spark" d="M0-23Q4-4 18 0Q4 4 0 23Q-4 4-18 0Q-4-4 0-23" fill="#fff4c9"/>
+<g id="cup" stroke="#301622" stroke-width="5" stroke-linejoin="round">
+ <path d="M-39-40H-64Q-65 9-27 7M39-40H64Q65 9 27 7" stroke="#ffc323" stroke-width="12" fill="none"/>
+ <path d="M-44-55H44Q42 7 9 15V37L31 43V54H-31V43L-9 37V15Q-42 7-44-55Z" fill="#ffc323"/>
+ <path d="M-34-44Q-31-9-16 1" stroke="#fff79f" stroke-width="7" stroke-linecap="round" fill="none"/>
+ <path d="m0-40 7 13 15 2-11 11 2 15-13-7-13 7 2-15-11-11 15-2Z" fill="#fff8b8" stroke-width="3"/>
+ <use href="#spark" transform="translate(58 -53) scale(.62)"/><use href="#spark" transform="translate(-54 29) scale(.5)"/>
+</g>
+<g id="buddy" stroke-linecap="round" stroke-linejoin="round">
+ <ellipse cy="143" rx="112" ry="12" fill="#571825" opacity=".45"/>
+ <g stroke="#301622" stroke-width="15" fill="none"><path d="M-37 71q-5 32-23 46M39 73q-4 25 16 43M-82 15q-55 18-57-28M80 16q44-6 53-48"/></g>
+ <g id="shoe" stroke="#301622" stroke-width="5">
+  <path d="M-37 103q-9-12-27-8l-7 15q-39-10-42 15l1 9q43 13 79-1Z" fill="#32c5b1"/>
+  <path d="M-113 123q24 10 80-1l1 13q-38 12-82 1Z" fill="#fff2ce"/>
+  <path d="m-64 106 8 5m-13 2 7 5m-39-1 7-3" stroke="white" stroke-width="4"/>
+ </g>
+ <use href="#shoe" transform="scale(-1 1) rotate(-9 58 112)"/>
+ <g stroke="#301622" stroke-width="5" fill="#fff5d8">
+  <path d="M-153-7Q-172-15-166-32Q-187-44-174-52Q-182-69-162-62Q-153-77-141-57Q-125-71-121-57Q-119-49-130-40Q-112-20-132-8Z"/>
+  <path d="M-163-35q16 1 21 13m-24-10 11-5-9-11m9 11 11-5-7-11" fill="none" stroke-width="3.6"/>
+  <rect x="-155" y="-14" width="33" height="13" rx="6" transform="rotate(-14 -139 -7)"/>
+  <path d="M119-32q-14-16 1-34q12-10 13-30q3-13 14-4q12 11 1 31q31-5 30 10q0 5-5 8q7 9-2 15q3 12-15 15l-20 1Z"/>
+  <path d="M148-69q-3 7-10 10m35 8h-12m10 15h-12m-17-26q10 8-2 21" fill="none" stroke-width="3.7"/>
+  <rect x="112" y="-33" width="35" height="14" rx="7" transform="rotate(25 130 -26)"/>
+ </g>
+ <use href="#base" y="89"/><use href="#patty" y="59"/><use href="#cheese" y="32"/><use href="#tomato" y="11"/><use href="#lettuce" y="-10"/>
+ <path d="M-98-53Q-93-142 0-140Q92-139 98-54Q102-32 0-31T-98-53" fill="url(#bread)" stroke="#301622" stroke-width="6"/>
+ <path d="M-94-53Q-66-32 29-43Q96-49 87-87Q98-56 93-50Q76-34-8-34Q-94-35-94-53" fill="#e55c17"/>
+ <path d="M-82-74q7-27 31-39" fill="none" stroke="#fff1a1" stroke-width="7"/>
+ <use href="#seed" transform="translate(-38 -111)"/><use href="#seed" transform="translate(-14 -126) rotate(60)"/><use href="#seed" transform="translate(12 -111) rotate(15)"/><use href="#seed" transform="translate(43 -112) rotate(55)"/><use href="#seed" transform="translate(65 -90) rotate(84)"/>
+ <g fill="#301622"><ellipse cx="-34" cy="-80" rx="8" ry="15"/><ellipse cx="34" cy="-80" rx="8" ry="15"/>
+  <path d="M-24-72Q0-65 24-72Q16-45 0-46T-24-72Z"/>
+ </g>
+ <path d="M-10-53q11-11 22-1Q2-42-10-53" fill="#ff6975"/>
+ <path d="M-18-69Q0-65 18-69L14-63Q0-60-14-63Z" fill="white"/>
+ <g fill="white"><circle cx="-36" cy="-86" r="3"/><circle cx="32" cy="-86" r="3"/></g>
+ <path d="M-48-97q7-8 16-6m61 0q8-3 15 4" fill="none" stroke="#301622" stroke-width="4"/>
+ <g fill="#fc5042"><ellipse cx="-56" cy="-62" rx="12" ry="6"/><ellipse cx="56" cy="-62" rx="12" ry="6"/></g>
+</g>
+</defs></svg>
+<main id="menu" class="poster">
+ <div class="toolbar">
+  <a href="index.html"><svg viewBox="0 0 24 24"><use href="#grid"/></svg>Alle Spiele</a>
+  <button class="square" data-action="turn" aria-label="Tischseite wechseln"><svg viewBox="0 0 24 24"><use href="#rotate"/></svg></button>
+  <button class="square fullscreen" data-action="full" aria-label="Vollbild"><svg viewBox="0 0 24 24"><use href="#full"/></svg></button>
+ </div>
+ <svg class="brand" viewBox="0 0 1000 390" role="img" aria-label="Burger Battle">
+  <use href="#spark" x="77" y="61"/><use href="#spark" x="376" y="319"/><use href="#spark" x="962" y="193"/>
+  <use href="#spark" transform="translate(28 253) scale(.62)"/><use href="#spark" transform="translate(935 344) scale(.7)"/>
+  <use href="#buddy" transform="translate(213 190) rotate(-7) scale(1.03)"/>
+  <g transform="translate(454 191) rotate(-5) skewX(-9)" font-family="Impact, 'Arial Black', sans-serif" font-size="172" letter-spacing="4" stroke-linejoin="round">
+   <g id="letters"><text textLength="497" lengthAdjust="spacingAndGlyphs" fill="#fff3c7">BURGER</text><text y="154" textLength="497" lengthAdjust="spacingAndGlyphs" fill="#ffca2a">BATTLE</text></g>
+   <use href="#letters" stroke="#301622" stroke-width="29" y="12"/>
+   <use href="#letters" stroke="#301622" stroke-width="29"/>
+   <use href="#letters" stroke="#ae2424" stroke-width="5" y="7"/>
+   <use href="#letters" stroke-width="2"/>
+  </g>
+ </svg>
+ <div class="options" role="group" aria-label="Spielerzahl"><span>Spieler</span>
+  <button data-count="1">1</button><button data-count="2">2</button><button data-count="3">3</button><button data-count="4">4</button>
+ </div>
+ <button class="primary" data-action="start" id="start"><svg viewBox="0 0 24 24"><use href="#play"/></svg>START</button>
+</main>
+<main id="table" hidden>
+ <div class="side north"></div><div class="side south"></div>
+ <div class="band">
+  <button class="square" data-action="home" aria-label="Hauptmenü"><svg viewBox="0 0 24 24"><use href="#home"/></svg></button>
+  <div class="readout"><span class="reverse"></span><svg viewBox="-60 -43 120 86"><use href="#bell"/></svg><span></span></div>
+  <button class="square fullscreen" data-action="full" aria-label="Vollbild"><svg viewBox="0 0 24 24"><use href="#full"/></svg></button>
+ </div>
+</main>
+<main id="memory" class="poster" hidden></main>
+<main id="end" class="poster" hidden></main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const teams=['#48d6c4','#ffae4a','#80b9ff','#ff88bb'];
+const names={patty:'Patty',lettuce:'Salat',tomato:'Tomate',cheese:'Käse',onion:'Zwiebel',lid:'Deckel aufsetzen und abgeben'};
+const height={base:29,patty:34,lettuce:33,tomato:27,cheese:29,onion:30,lid:85};
+const fillings=Object.keys(names).filter(k=>k!=='lid');
+const LOOK=5000,REVIEW=4200;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let count=2,round=0,phase='menu',players=[],recipe=[],until=0,started=0,paused=null,frame=0,lastTick=-1;
+const drags=new Map();
+const icon=(id,box='0 0 24 24',cls='')=>'<svg aria-hidden="true" class="'+cls+'" viewBox="'+box+'"><use href="#'+id+'"/></svg>';
+const home='<button class="square" data-action="home" aria-label="Hauptmenü">'+icon('home')+'</button>';
+const seconds=ms=>(ms/1000).toFixed(2).replace('.',',')+' s';
+function stack(items,closed,animate=false){
+ const layers=['base',...items,...(closed?['lid']:[])];
+ let y=0,parts='';
+ for(const [i,id] of layers.entries()){
+  const drop=animate&&i===layers.length-1?' class="drop"':'';
+  parts+='<g transform="translate(0 '+(-y)+')"><g'+drop+'><use href="#'+id+'"/></g></g>';
+  y+=height[id];
+ }
+ const h=Math.max(174,y+(closed?10:38));
+ return '<svg class="stack" role="img" aria-label="'+layers.map(k=>k==='base'?'Boden':k==='lid'?'Deckel':names[k]).join(', ')+'" viewBox="-116 '+(-h)+' 232 '+(h+6)+'" preserveAspectRatio="xMidYMax meet">'+parts+'</svg>';
+}
+function ingredient(k){
+ const lid=k==='lid',scale=lid?1:k==='onion'?1.85:1.55;
+ return '<button class="food" data-food="'+k+'" aria-label="'+names[k]+'"><svg viewBox="-121 -100 242 113" aria-hidden="true"><g transform="translate(0 -1) scale(1 '+scale+')"><use href="#'+k+'"/></g>'+
+  (lid?'<use href="#ok" transform="translate(59 -42) scale(2.1)"/>':'')+'</svg></button>';
+}
+function hearts(p){
+ return '<span class="hearts" aria-label="'+p.lives+' Leben">'+[0,1,2].map(i=>icon('heart','0 0 32 32',i<p.lives?'':'lost')).join('')+'</span>';
+}
+function select(n){
+ count=n;
+ document.querySelectorAll('[data-count]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.count===n)));
+}
+function screen(next){
+ clearDrags();cancelAnimationFrame(frame);lastTick=-1;phase=next;
+ for(const id of ['menu','table','memory','end']){
+  const el=$('#'+id);
+  el.hidden=id!==(next==='build'||next==='review'?'table':next);
+  if(id!=='menu')el.classList.toggle('reverse',$('#menu').classList.contains('reverse'));
+ }
+ // Remove the order entirely while players build, including its accessible description.
+ if(next!=='memory')$('#memory').replaceChildren();
+ if(next!=='end')$('#end').replaceChildren();
+ if(next!=='build'&&next!=='review')document.querySelectorAll('.side').forEach(el=>el.replaceChildren());
+}
+function start(){
+ players=Array.from({length:count},(_,i)=>({i,lives:3,wins:0}));
+ round=0;nextRound();
+}
+function order(n){
+ const items=[];
+ while(items.length<n){
+  const choices=fillings.filter(k=>k!==items.at(-1));
+  items.push(choices[Math.floor(Math.random()*choices.length)]);
+ }
+ // Auch der erste kleine Burger enthält ein Patty.
+ if(!items.includes('patty'))items[Math.floor(Math.random()*n)]='patty';
+ return items;
+}
+function nextRound(){
+ round++;
+ recipe=order(round+2);
+ for(const p of players)Object.assign(p,{active:p.lives>0,items:[],time:null,loss:'',correct:false});
+ screen('memory');
+ const ticket='<div class="ticket">Runde '+round+'<strong>Merken!</strong><div class="dial"><svg viewBox="0 0 100 100"><circle class="arc" cx="50" cy="50" r="43" pathLength="1" fill="none" stroke="#ef4237" stroke-width="9" stroke-dasharray="1 1"/></svg><b>5</b></div></div>';
+ const view=stack(recipe,true)+ticket;
+ $('#memory').classList.toggle('single',count===1);
+ $('#memory').innerHTML=home+'<div class="order">'+view+'</div>'+(count>1?'<div class="order north">'+view+'</div>':'');
+ until=performance.now()+LOOK;tick();
+}
+// Beide Tischseiten verwenden dieselbe Uhr. Am Ende bleiben gut zwei Sekunden für den ganzen Burger.
+function layerInterval(n){
+ const steps=n+1; // Belag und Deckel, der Boden liegt schon da.
+ return (2200+2400/steps)/steps;
+}
+function assemble(elapsed){
+ const interval=layerInterval(recipe.length);
+ const progress=(elapsed-180)/interval;
+ for(const burger of document.querySelectorAll('.order .stack')){
+  for(let i=1;i<burger.children.length;i++){
+   const layer=burger.children[i].firstElementChild;
+   const t=(progress-i+1)/.88;
+   if(t<0){
+    if(layer.style.visibility!=='hidden')layer.style.visibility='hidden';
+    continue;
+   }
+   if(layer.style.visibility)layer.style.removeProperty('visibility');
+   if(t>=1||reducedMotion.matches){
+    if(layer.hasAttribute('transform'))layer.removeAttribute('transform');
+    continue;
+   }
+   const fall=Math.min(1,t/.72),bounce=Math.sin(Math.max(0,(t-.72)/.28)*Math.PI);
+   const y=-108*(1-fall*fall)-6*bounce;
+   const angle=(i%2?1:-1)*9*(1-fall);
+   layer.setAttribute('transform','translate(0 '+y+') rotate('+angle+')');
+  }
+ }
+}
+function build(){
+ screen('build');
+ $('#table').classList.toggle('solo',count===1);
+ for(const p of players){
+  const el=document.createElement('section');
+  el.className='station'+(p.active?'':' out');
+  el.dataset.player=p.i;el.style.setProperty('--team',teams[p.i]);
+  el.setAttribute('aria-label','Spieler '+(p.i+1));
+  el.innerHTML='<div class="counter"><div class="score"></div><div class="plate"></div><div class="controls"></div></div><div class="tray"></div>';
+  $(p.i<Math.ceil(count/2)?'.south':'.north').append(el);
+  p.el=el;
+  if(p.active){
+   el.querySelector('.tray').innerHTML=Object.keys(names).map(ingredient).join('');
+   el.querySelector('.controls').innerHTML='<button class="undo" data-action="undo" aria-label="Letzte Zutat entfernen">'+icon('undo')+'</button><span></span>';
+  }
+  render(p);
+ }
+ started=performance.now();tick();
+}
+function render(p,animate=false){
+ const el=p.el,done=p.time!==null,review=phase==='review';
+ el.querySelector('.score').innerHTML='Spieler '+(p.i+1)+hearts(p);
+ el.querySelector('.plate').innerHTML=p.active?stack(p.items,done,animate):'';
+ const controls=el.querySelector('.controls');
+ if(p.active&&!done&&!review){
+  controls.querySelector('button').disabled=!p.items.length;
+  controls.querySelector('span').textContent=p.items.length+' / '+recipe.length;
+  const full=p.items.length===recipe.length;
+  el.querySelectorAll('.food').forEach(b=>{
+   const lid=b.dataset.food==='lid';
+   b.disabled=lid?!full:full;
+   b.classList.toggle('ready',lid&&full);
+  });
+  return;
+ }
+ const box=el.lastElementChild;box.className='message';
+ if(!p.active){box.textContent='Ausgeschieden';return}
+ if(!review){
+  controls.textContent=seconds(p.time);
+  box.innerHTML=icon('bell','-60 -43 120 86','badge')+'Serviert!';
+ }else{
+  const result=p.loss?p.loss+' · −1 Leben':'Richtig!';
+  controls.innerHTML='<span class="verdict">'+result+'</span>';
+  box.innerHTML='<small>Vorlage</small>'+stack(recipe,true)+'<small>'+seconds(p.time)+'</small>';
+ }
+}
+function change(p,k){
+ if(phase!=='build'||!p?.active||p.time!==null)return;
+ if(k==='undo'){if(!p.items.length)return;p.items.pop()}
+ else if(k==='lid'){
+  if(p.items.length!==recipe.length)return;
+  p.time=Math.max(0,performance.now()-started);
+  clearDrags(p);
+ }else{
+  if(!fillings.includes(k)||p.items.length>=recipe.length)return;
+  p.items.push(k);
+ }
+ render(p,k!=='undo');
+ if(players.every(q=>!q.active||q.time!==null))reviewRound();
+}
+function score(active,target){
+ for(const p of active){
+  p.correct=p.items.length===target.length&&p.items.every((v,i)=>v===target[i]);
+  p.loss=p.correct?'':'Falsch';
+  if(p.correct)p.wins++;
+ }
+ // Fehlversuche belegen gemeinsam den letzten Platz. Bei Zeitgleichheit gibt es keinen alleinigen Letzten.
+ if(active.length>1&&active.every(p=>p.correct)){
+  const slow=Math.max(...active.map(p=>Math.round(p.time)));
+  const last=active.filter(p=>Math.round(p.time)===slow);
+  if(last.length===1)last[0].loss='Letzter';
+ }
+ for(const p of active)if(p.loss)p.lives--;
+}
+function reviewRound(){
+ screen('review');
+ score(players.filter(p=>p.active),recipe);
+ players.forEach(p=>render(p));
+ until=performance.now()+REVIEW;tick();
+}
+function finish(){
+ screen('end');
+ const winner=players.find(p=>p.lives>0);
+ const title=count===1?players[0].wins+' Burger geschafft!':winner?'Spieler '+(winner.i+1)+' gewinnt!':'Unentschieden!';
+ const view=icon('cup','-79 -71 158 142','cup')+'<strong>'+title+'</strong><span>Runde '+round+'</span><button class="primary" data-action="start">'+icon('rotate')+'REVANCHE</button>';
+ $('#end').innerHTML=home+'<div class="finish'+(count===1?' single':'')+'">'+view+'</div>'+(count>1?'<div class="finish north">'+view+'</div>':'');
+}
+function tick(){
+ if(paused!==null)return;
+ const now=performance.now(),left=until-now;
+ if(phase==='memory'&&left<=0){build();return}
+ if(phase==='review'&&left<=0){
+  if(players.filter(p=>p.lives>0).length<(count===1?1:2))finish();else nextRound();
+  return;
+ }
+ if(phase==='memory'){
+  assemble(LOOK-left);
+  document.querySelectorAll('.arc').forEach(c=>c.style.strokeDashoffset=1-Math.min(1,left/LOOK));
+  const n=Math.ceil(left/1000);
+  if(lastTick!==n){document.querySelectorAll('.dial b').forEach(el=>el.textContent=n);lastTick=n}
+ }else if(phase==='build'||phase==='review'){
+  const review=phase==='review',n=review?Math.ceil(left/1000):Math.floor((now-started)/100);
+  if(lastTick!==n){
+   const label=review?'Ergebnis':('Runde '+round);
+   const time=review?n:(n/10).toFixed(1).replace('.',',');
+   document.querySelectorAll('.readout span').forEach(el=>el.innerHTML=label+'<b>'+time+' s</b>');
+   lastTick=n;
+  }
+ }else return;
+ frame=requestAnimationFrame(tick);
+}
+document.addEventListener('visibilitychange',()=>{
+ clearDrags();cancelAnimationFrame(frame);
+ if(document.hidden){paused=performance.now();return}
+ if(paused!==null){const delta=performance.now()-paused;started+=delta;until+=delta;paused=null}
+ tick();
+});
+function fullscreen(){
+ const on=!!document.fullscreenElement;
+ document.querySelectorAll('.fullscreen').forEach(b=>{
+  b.hidden=!document.fullscreenEnabled;b.setAttribute('aria-label',on?'Vollbild verlassen':'Vollbild');
+  b.innerHTML=icon(on?'shrink':'full');
+ });
+}
+function act(b){
+ if(!b||b.disabled||!b.isConnected||b.closest('[hidden]'))return;
+ if(b.dataset.count){select(+b.dataset.count);return}
+ const action=b.dataset.action;
+ if(action==='turn')$('#menu').classList.toggle('reverse');
+ else if(action==='start')start();
+ else if(action==='home')screen('menu');
+ else if(action==='full'){
+  (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});
+ }else change(players[+b.closest('.station').dataset.player],b.dataset.food||action);
+}
+function release(id){
+ const d=drags.get(id);if(!d)return;
+ drags.delete(id);d.ghost?.remove();d.b.classList.remove('pressed');
+ d.p?.el.classList.remove('target');
+}
+function clearDrags(p){for(const [id,d] of drags)if(!p||d.p===p)release(id)}
+function onPlate(d,x,y){
+ const hit=document.elementFromPoint(x,y);
+ return !!hit&&d.p.el.querySelector('.plate').contains(hit);
+}
+document.addEventListener('pointerdown',e=>{
+ const b=e.target.closest('button');
+ if(!b||b.disabled||e.button!==0)return;
+ e.preventDefault();
+ const station=b.closest('.station'),p=station?players[+station.dataset.player]:null;
+ b.setPointerCapture(e.pointerId);b.classList.add('pressed');
+ drags.set(e.pointerId,{b,p,x:e.clientX,y:e.clientY});
+});
+document.addEventListener('pointermove',e=>{
+ const d=drags.get(e.pointerId);
+ if(!d?.b.dataset.food)return;
+ if(!d.ghost&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>12){
+  d.ghost=document.createElement('div');d.ghost.className='ghost';
+  const flipped=!!d.b.closest('.north')!==$('#table').classList.contains('reverse');
+  d.ghost.innerHTML=d.b.innerHTML;
+  if(flipped)d.ghost.firstElementChild.classList.add('reverse');
+  document.body.append(d.ghost);
+ }
+ if(d.ghost){
+  d.ghost.style.left=e.clientX+'px';d.ghost.style.top=e.clientY+'px';
+  d.p.el.classList.toggle('target',onPlate(d,e.clientX,e.clientY));
+ }
+});
+document.addEventListener('pointerup',e=>{
+ const d=drags.get(e.pointerId);if(!d)return;
+ const {clientX:x,clientY:y}=e;
+ const accept=d.b.contains(document.elementFromPoint(x,y))||(d.b.dataset.food&&onPlate(d,x,y));
+ release(e.pointerId);if(accept)act(d.b);
+});
+for(const type of ['pointercancel','lostpointercapture'])document.addEventListener(type,e=>release(e.pointerId));
+window.addEventListener('blur',()=>clearDrags());
+// Maus und Touch wurden schon beim Loslassen verarbeitet. Tastatur und Bedienhilfen senden click ohne Tippfolge.
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)act(b)});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('fullscreenchange',fullscreen);
+select(count);fullscreen();
+</script>
+</body></html>

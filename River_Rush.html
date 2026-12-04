@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#072c41">
+<title>River Rush</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#072c41;color:#fff;font:700 4vmin/1.1 system-ui,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#river{position:absolute;left:50%;top:50%;width:100vmin;height:100vmax;transform:translate(-50%,-50%) rotate(var(--turn,0deg));overflow:hidden;isolation:isolate}
+@media (orientation:landscape){#river{--turn:90deg}#river.reverse{--turn:-90deg}}
+@media (orientation:portrait){#river.reverse{--turn:180deg}}
+.karte{width:100%;height:100%;display:block;pointer-events:none}
+.anzeige{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:2.2vmin 4vmin 4vmin;background:linear-gradient(#052336 0%,#052336ee 66%,transparent);font-size:5.6vmin;font-weight:900;font-variant-numeric:tabular-nums;pointer-events:none}
+.anzeige small{display:block;font-size:2.8vmin;letter-spacing:.08em;text-transform:uppercase}
+.best{text-align:right;color:#ffdf49}
+.leben{color:#ff739d;font:900 7.3vmin/1 "Segoe UI Symbol",sans-serif;letter-spacing:.45vmin;white-space:nowrap}
+.leer{color:#a1bbcb}
+button{border:solid .48vmin #082335;border-radius:4vmin;background:#09364a;color:white;box-shadow:0 .7vmin 0 #051e2c;font:inherit;cursor:pointer;display:grid;place-items:center;padding:0}
+button:focus-visible{outline:.6vmin solid white;outline-offset:.5vmin}
+button:active,.zug.down{filter:brightness(1.22);box-shadow:none;translate:0 .5vmin}
+button svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.zug,.nochmal{position:absolute;bottom:2.6%;height:9%;min-height:44px;width:34%;color:#091f30;font-size:5.1vmin;font-weight:900}
+.links{left:6%;background:#ffda33}
+.rechts{right:6%;background:#ff739d}
+#pause{position:absolute;bottom:2.6%;left:44%;width:12%;height:9%;min-height:44px}
+#tools{position:absolute;bottom:14.5%;left:0;right:0;display:flex;justify-content:center;gap:3vmin}
+#tools:has(#home[hidden]){gap:32vmin}
+#tools button{width:max(12vmin,44px);height:max(12vmin,44px)}
+#title,.hinweis,.ende{position:absolute;text-align:center;pointer-events:none}
+#title{left:0;right:0;top:22%;margin:0;font:italic 1000 16vmin/.85 "Arial Black",system-ui,sans-serif;letter-spacing:-.06em;transform:rotate(-6deg);text-shadow:0 1.2vmin #052638,0 2vmin 2.6vmin #052638aa;-webkit-text-stroke:1.3vmin #052638;paint-order:stroke fill}
+#title span{display:block;color:#ffda33}
+.hinweis{top:53%;left:50%;transform:translate(-50%,-50%);background:#052638ee;padding:1.8vmin 3.6vmin;border-radius:4vmin;white-space:nowrap;font-size:4.2vmin}
+.paused .karte{filter:brightness(.53)}
+.paused .hinweis{font-size:9vmin;top:40%;background:none;text-shadow:0 .6vmin 1vmin #052638}
+.ende{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(transparent 10%,#06253bd9 37%,#06253bf2 66%,#06253be6);font-size:5vmin}
+.ende strong{font:950 10vmin/1.2 system-ui,sans-serif;letter-spacing:.02em}
+.ergebnis{font:900 13vmin/1.4 system-ui,sans-serif;color:#ffdc60}
+.nochmal{left:15%;width:70%;background:#ffda33;pointer-events:auto}
+</style>
+</head>
+<body>
+<main id="river" aria-label="River Rush für zwei Personen">
+    <svg class="karte" viewBox="0 0 540 1000" role="img" aria-label="Die Strömung trägt das Kanu automatisch nach oben und nimmt mit der Zeit zu. Gelb paddelt links und lenkt nach rechts. Pink paddelt rechts und lenkt nach links. Weicht den Felsen und Baumstämmen aus.">
+      <defs>
+        <linearGradient id="pd-water" x2="0" y2="1">
+          <stop stop-color="#40ded0"/><stop offset=".28" stop-color="#0a9dad"/><stop offset=".52" stop-color="#056e9c"/><stop offset=".75" stop-color="#0793aa"/><stop offset="1" stop-color="#47dbbc"/>
+        </linearGradient>
+        <pattern id="pd-flow" patternUnits="userSpaceOnUse" width="238" height="105">
+          <path d="M12 26q30-7 71-3m8 0 8 1m42 41q20-4 53-2M47 87l13-1m111-77h9" stroke="#a9ffef" stroke-width="3" fill="none" opacity=".36" stroke-linecap="round"/>
+          <path d="M13 55q42-11 115 1-51-4-115-1M157 92q30-9 67-4z" fill="#002e63" opacity=".18"/>
+          <circle cx="107" cy="76" r="2" fill="#affff9" opacity=".58"/>
+        </pattern>
+        <g id="pd-fir">
+          <ellipse cx="7" cy="10" rx="36" ry="31" fill="#0a372f" opacity=".46"/>
+          <path d="M-38 4l17-13-3-18 20 6L9-38l8 19 19 1-10 17 14 14-22 2-6 20L-3 23l-19 9 2-19z" fill="#064d46"/>
+          <path d="M-29-1l15-9-3-15 16 7L9-30l5 15 15 1-11 13 11 9-18 2-2 14L-3 13l-14 5 4-13z" fill="#148361"/>
+          <path d="M-19-5l13-3 5-11 5 10 11 1-10 8 2 10-9-7-11 4 4-8z" fill="#70bf5a"/>
+        </g>
+        <g id="pd-rock">
+          <path d="M-43-15l21-25 41-3 29 23 5 31-25 30-48 2-28-20z" fill="#073b55"/>
+          <path d="M-43-15l21-25 41-3 25 22 1 25-21 26-43 4-26-17z" fill="#435568"/>
+          <path d="M-43-15l21-25 41-3 17 18-15 23-36 14-29-4z" fill="#a8b7b2"/>
+          <path d="M-43-15l21-25 41-3-27 17-6 13-30 21z" fill="#dae1c7"/>
+          <path d="M-15 12L21-2l3 32-43 4z" fill="#718898"/>
+          <path d="M21-2l15-23 9 29-21 26z" fill="#536b80"/>
+        </g>
+        <g id="pd-stone">
+          <path d="M-82-49Q4-72 40-36M-104 42Q11 73 46 31M-110-37l-12 1" stroke="#59d9d3" stroke-width="6" opacity=".72" fill="none" stroke-linecap="round"/>
+          <path d="M-58-44Q18-60 44-27M-77 45Q9 59 43 26M-87-42l-7 1M-94 40l-12-2" stroke="#e8fffb" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <use href="#pd-rock"/>
+        </g>
+        <g id="pd-log">
+          <path d="M-26-54Q-34-12-26 46M24-48Q31-7 24 30M-24 58l1 6" fill="none" stroke="#b2fff2" stroke-width="3" stroke-linecap="round"/>
+          <rect x="-16" y="-61" width="35" height="126" rx="13" fill="#053858"/>
+          <path d="M-9-12l-15-16-4 5 14 25M11 13l12-11 4 5-13 16" fill="#754123" stroke="#492d21" stroke-width="3"/>
+          <rect x="-16" y="-62" width="31" height="122" rx="9" fill="#a85b2e" stroke="#452c24" stroke-width="4"/>
+          <path d="M-9-53v64m0 10v21M0-45v32" stroke="#ea9d52" stroke-width="4" stroke-linecap="round"/>
+          <path d="M8-41v43m-5 7v28" stroke="#64341f" stroke-width="4" stroke-linecap="round"/>
+          <ellipse cy="54" rx="15" ry="8" fill="#ffcd79" stroke="#512f20" stroke-width="3"/>
+          <ellipse cy="54" rx="7" ry="3" fill="#b56839"/>
+        </g>
+        <g id="pd-person">
+          <rect x="-17" y="-21" width="30" height="42" rx="11" fill="currentColor" stroke="#132939" stroke-width="4"/>
+          <circle cx="5" r="14" fill="#ffbd84" stroke="#142636" stroke-width="3"/>
+          <circle cx="-2" r="15" fill="currentColor" stroke="#142636" stroke-width="3"/>
+          <path d="M-11-6q4-7 12-5" fill="none" stroke="#fff" stroke-width="3" opacity=".8" stroke-linecap="round"/>
+          <path d="M-9-2h6m-6 5h6" stroke="#172f44" stroke-width="2.5"/>
+        </g>
+        <g id="pd-oar">
+          <path d="M0 11V-47" stroke="#142536" stroke-width="9" stroke-linecap="round"/>
+          <path d="M0 11V-47" stroke="#ffe3ae" stroke-width="4" stroke-linecap="round"/>
+          <path d="M0-38Q-12-45-9-67Q0-72 9-67Q12-45 0-38Z" fill="currentColor" stroke="#112e40" stroke-width="3"/>
+          <path d="M0-46v-15" stroke="#fff" stroke-width="2" opacity=".68"/>
+          <circle cy="-16" r="5.5" fill="#ffbc80" stroke="#142636" stroke-width="2"/>
+        </g>
+        <g id="pd-shell">
+          <path d="M-91 0Q-21-63 96 0Q-21 63-91 0Z" transform="translate(2 7)" fill="#043550" opacity=".7"/>
+          <path d="M-91 0Q-21-63 96 0Q-21 63-91 0Z" fill="#fff6d8" stroke="#142738" stroke-width="5"/>
+          <path d="M-73 0Q-17-49 75 0Q-17 49-73 0Z" fill="#ba6731" stroke="#ed923e" stroke-width="4"/>
+          <path d="M-50 0Q0-37 54 0Q0 37-50 0Z" fill="#23384a"/>
+          <path d="M65-10l16 10-16 10" fill="#ff562d"/>
+        </g>
+        <clipPath id="pd-aft-cut"><path d="M-110-50H0V-30L-9-17 5-8-7 2 6 15-4 26 0 40V50H-110Z"/></clipPath>
+        <clipPath id="pd-fore-cut"><path d="M0-50H110V50H0V40L-4 26 6 15-7 2 5-8-9-17 0-30Z"/></clipPath>
+        <g id="pd-crack">
+          <path d="M0-32L-9-17 5-8-7 2 6 15-4 26 0 32" fill="none" stroke="#301d15" stroke-width="8"/>
+          <path d="M0-32L-9-17 5-8-7 2 6 15-4 26 0 32" fill="none" stroke="#ffc573" stroke-width="3"/>
+        </g>
+        <g id="pd-chip">
+          <path d="M-13-5L7-4 14-1 8 0 12 5-12 4Z" fill="#d7853a" stroke="#412b22" stroke-width="2"/>
+          <path d="M-10-2H6" stroke="#ffdd86" stroke-width="2"/>
+        </g>
+        <g id="pd-float">
+          <circle r="33" fill="#06384d" opacity=".72"/>
+          <circle r="25" fill="none" stroke="#fff7dc" stroke-width="12"/>
+          <circle r="25" fill="none" stroke="#ff572d" stroke-width="12" stroke-dasharray="19.635 19.635"/>
+        </g>
+      </defs>
+      <g transform="translate(0 1000) rotate(-90)">
+      <rect x="-1200" width="5500" height="540" fill="url(#pd-water)"/>
+      <rect id="pd-ripples" x="-1440" width="5980" height="540" fill="url(#pd-flow)"/>
+      <g id="pd-world"></g>
+      <g id="pd-splash" opacity="0" fill="none" stroke="#e4fffa" stroke-width="5" stroke-linecap="round">
+        <path d="M-32-19l-9-5M-15-32l-2-10M20-29l8-8M34 12l10 5M-20 29l-5 8M16 34l3 9"/>
+        <circle r="24" stroke-width="2.5"/>
+      </g>
+      <g id="pd-boat" transform="translate(260 270) scale(.62)">
+        <path id="pd-wake" d="M-60-17l-62-11m37 19-78-2m99 28-65 11m38-21-49 4" fill="none" stroke="#b5fff5" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+        <g id="pd-aft">
+          <use href="#pd-shell" clip-path="url(#pd-aft-cut)"/>
+          <g id="pd-dent" opacity="0">
+            <path d="M-68-20L-49-26-54-15-45-9-58-5-61 6-68-3-62-11Z" fill="#182637"/>
+            <path d="M-64-18L-55-21-60-12-53-8-61-6" fill="#0b90af" stroke="#65e2eb" stroke-width="2"/>
+            <path d="M-78 1l13-1-3 9 10-1-2 11m5-30 12-6" fill="none" stroke="#301d15" stroke-width="5"/>
+          </g>
+          <use id="pd-aft-edge" href="#pd-crack" clip-path="url(#pd-aft-cut)" opacity="0"/>
+        </g>
+        <g id="pd-fore">
+          <use href="#pd-shell" clip-path="url(#pd-fore-cut)"/>
+          <g id="pd-leak" opacity="0">
+            <path d="M42 23L51 10 43 2 59-1 64-12 66 1 55 6 64 13 56 21Z" fill="#132638"/>
+            <path d="M48 19L55 10 51 5 59 4 57 10 61 14Z" fill="#1bb7cd" stroke="#8afff2" stroke-width="2"/>
+            <path d="M-6-27L8-21 1-9 9 1-1 9 6 22-6 28-10 11-3 0-10-12Z" fill="#148bae" stroke="#162938" stroke-width="3"/>
+            <path d="M-4-18l6 2m-6 11 6 3m-5 16 5 2" stroke="#b6fff9" stroke-width="3"/>
+            <path d="M-3-31l9 9-7 5m1 32-5 8 10 7M58 1l-6-9 6-10" fill="none" stroke="#241d19" stroke-width="5"/>
+          </g>
+          <use id="pd-fore-edge" href="#pd-crack" clip-path="url(#pd-fore-cut)" opacity="0"/>
+        </g>
+        <g id="pd-debris" opacity="0"></g>
+        <g id="pd-paddler-y" transform="translate(25)"><use id="pd-ring-y" href="#pd-float" opacity="0"/><use href="#pd-person" color="#ffda33"/></g>
+        <g id="pd-paddler-p" transform="translate(-26)"><use id="pd-ring-p" href="#pd-float" opacity="0"/><use href="#pd-person" color="#ff739d"/></g>
+        <g id="pd-arm-y" transform="translate(36)"><use id="pd-yellow" href="#pd-oar" color="#ffda33" transform="rotate(14)"/></g>
+        <g id="pd-arm-p" transform="translate(-15) scale(1 -1)"><use id="pd-pink" href="#pd-oar" color="#ff739d" transform="rotate(14)"/></g>
+        <g id="pd-bubbles" fill="#bcfff9" fill-opacity=".24" stroke="#e2fffa" stroke-width="2.5" opacity="0"></g>
+      </g>
+      </g>
+    </svg>
+    <div class="anzeige">
+      <div><small>Strecke</small><span data-distance>0 m</span></div>
+      <div class="leben" role="img" aria-label="3 von 3 Leben"><span data-full>♥♥♥</span><span class="leer" data-empty></span></div>
+      <div class="best"><small>Rekord</small><span data-best>0 m</span></div>
+    </div>
+    <h1 id="title">RIVER<span>RUSH</span></h1>
+    <div class="hinweis">Zum Start paddeln</div>
+    <button class="zug links" type="button" aria-label="Links paddeln, Gelb">Paddeln</button>
+    <button class="zug rechts" type="button" aria-label="Rechts paddeln, Pink">Paddeln</button>
+    <button id="pause" type="button" aria-label="Pause" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M7 4l12 8-12 8Z" fill="currentColor"/></svg>
+    </button>
+    <div id="tools">
+      <button id="home" type="button" aria-label="Zum Start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg></button>
+      <button id="turn" type="button" aria-label="Tischseite wechseln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 0 1 15-4l2 2m0-5v5h-5M21 14a9 9 0 0 1-15 4l-2-2m0 5v-5h5"/></svg></button>
+      <button id="full" type="button" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+    </div>
+    <div class="ende" hidden>
+      <strong>GAME OVER</strong>
+      <span class="ergebnis"></span>
+      <span data-result></span>
+      <button class="nochmal" type="button">Nochmal</button>
+    </div>
+    <span class="sr-only" aria-live="polite"></span>
+</main>
+<script>
+  (()=>{
+    const root=document.getElementById('river'),q=s=>root.querySelector(s);
+    const boat=q('#pd-boat'),world=q('#pd-world'),splash=q('#pd-splash'),ripples=q('#pd-ripples');
+    const yellow=q('#pd-yellow'),pink=q('#pd-pink'),status=q('[aria-live]'),pause=q('#pause');
+    const hint=q('.hinweis'),end=q('.ende'),home=q('#home'),tools=q('#tools'),title=q('#title'),map=q('.karte');
+    const distanceText=q('[data-distance]'),bestText=q('[data-best]'),lives=q('.leben');
+    const full=q('[data-full]'),empty=q('[data-empty]'),paddles=[q('.links'),q('.rechts')];
+    const immunity=2,recordKey='river-rush.best-metres.v1',metresPerUnit=1/24;
+    const metres=n=>n.toLocaleString('de-DE')+' m';
+    const valid=n=>Number.isSafeInteger(n)&&n>0?n:0;
+    let best=0,saved=0,lastSave=-Infinity;
+    try{best=Math.max(best,valid(Number(localStorage.getItem(recordKey))))}catch{}
+    function saveBest(force=false){
+      if(best<=saved||(!force&&performance.now()-lastSave<2000))return;
+      saved=best;lastSave=performance.now();
+      try{
+        best=Math.max(best,valid(Number(localStorage.getItem(recordKey))));
+        localStorage.setItem(recordKey,String(best));
+      }catch{}
+    }
+    function mergeBest(value){
+      const n=valid(value);
+      if(n>best){best=n;bestText.textContent=metres(best);if(!started)previousBest=best}
+    }
+    window.addEventListener('storage',e=>{if(e.key===recordKey)mergeBest(Number(e.newValue))});
+    window.addEventListener('pagehide',()=>saveBest(true));
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+    const deg=180/Math.PI,sections=new Map(),length=1000;
+    const hull=[[-47,7],[-33,13],[-16,17],[0,18],[16,16],[32,12],[47,7]];
+    let ahead=1,frame=0,now=0,visible=true,paused=false,started=false,over=false;
+    let protectedUntil=0,distance=0,previousBest=best;
+    let time,x,y,a,v,w,slide,water,lastL,lastR,hits,impact,wallTime;
+    let markX,markTime,freeUntil,freeSide,contactTime,contactSide;
+    let wreck=null,shownDamage=-1;
+    const breakAt=.62,endAt=2.85;
+    const parts=Object.fromEntries(['wake','aft','fore','dent','leak','aft-edge','fore-edge','debris','bubbles',
+      'paddler-y','paddler-p','ring-y','ring-p','arm-y','arm-p'].map(id=>[id,q('#pd-'+id)]));
+    const chips=Array.from({length:6},()=>use(parts.debris,'chip',''));
+    const bubbles=Array.from({length:20},()=>svg(parts.bubbles,'circle',{r:1}));
+    const fade=(el,n)=>el.setAttribute('opacity',clamp(n,0,1));
+    const pose=(el,s)=>el.setAttribute('transform',s);
+    const ramp=(t,start,duration)=>clamp((t-start)/duration,0,1);
+    const ease=t=>1-(1-t)**3;
+    function svg(parent,kind,attrs){
+      const el=document.createElementNS('http://www.w3.org/2000/svg',kind);
+      for(const [k,val] of Object.entries(attrs))el.setAttribute(k,val);
+      parent.appendChild(el);return el;
+    }
+    function use(parent,id,transform){return svg(parent,'use',{href:'#pd-'+id,transform})}
+    function bank(s,side){
+      const z=s+side*370;
+      const width=42+11*Math.sin(z/119)+7*Math.cos(z/58)+3*Math.sin(z/22);
+      return side?540-width:width;
+    }
+    // Jede Zeile lässt mindestens einen breiten Durchgang offen.
+    const rows=[
+      [[158,34],[390,26]],
+      [[270,36]],
+      [[356,0,-24],[148,25]],
+      [[186,0,25],[500,58]],
+      [[262,32],[392,24]],
+      [[154,30],[348,0,11]],
+      [[40,58],[224,40]],
+      [[151,24],[377,37]],
+      [[40,54],[300,0,-32]],
+      [[150,26],[279,29]],
+      [[355,0,21]],
+      [[201,32],[500,60]]
+    ];
+    function section(n){
+      const base=n*length,g=svg(world,'g',{transform:'translate('+base+' 0)'}),objects=[];
+      for(const side of [0,1]){
+        const edge=side?550:-10;
+        let line='';
+        for(let i=0;i<=length;i+=20)line+=(i?'L':'M')+i+' '+bank(base+i,side).toFixed(2);
+        svg(g,'path',{d:line+'L1000 '+edge+'L0 '+edge+'Z',fill:'#68a549'});
+        for(const [stroke,width] of [['#45d5c6',25],['#b3ffea',12],['#f6ce83',8],['#83b742',3]])
+          svg(g,'path',{d:line,fill:'none',stroke,'stroke-width':width,'stroke-linejoin':'round'});
+        for(let i=0;i<20;i++){
+          const s=22+i*50+8*Math.sin(i*13+n),b=bank(base+s,side),sign=side?1:-1;
+          const size=.61+.23*Math.sin(s*.19+n+side);
+          use(g,'fir','translate('+s+' '+(b+sign*(19+7*Math.cos(i*3.4)))+') rotate('+(s*17%360)+') scale('+size+')');
+          if(i%4===1)use(g,'rock','translate('+(s+19)+' '+(b+sign*4)+') scale(.20)');
+        }
+      }
+      for(let j=0;j<4;j++){
+        const k=n*4+j;if(k<1)continue;
+        const row=rows[(k-1)%rows.length],s=base+j*250+210;
+        for(const [cross,r,tilt] of row){
+          const mirror=Math.floor((k-1)/rows.length)%2!==0;
+          const lane=mirror?540-cross:cross,angle=(tilt||0)*(mirror?-1:1);
+          const cy=lane===40||lane===500?bank(s,lane===500?1:0):lane;
+          const pose='translate('+(s-base)+' '+cy+') ';
+          use(g,r?'stone':'log',pose+(r?'scale('+(r/45)+')':'rotate('+angle+')'));
+          const parts=[];
+          if(r)parts.push([s,cy,r]);
+          else for(let i=-48;i<=48;i+=12)parts.push([s-i*Math.sin(angle/deg),cy+i*Math.cos(angle/deg),16]);
+          objects.push({s,cy,parts,last:-Infinity,side:0});
+        }
+      }
+      sections.set(n,{g,objects});
+    }
+    function terrain(){
+      const n=Math.floor(x/length);
+      for(const [i,b] of sections)if(i<n-1||i>n+ahead){b.g.remove();sections.delete(i)}
+      for(let i=n-1;i<=n+ahead;i++)if(!sections.has(i))section(i);
+    }
+    // Nach einer Minute dreifaches Tempo, danach sanft weiter bis maximal vierfach.
+    function current(){return time<=60?1+time/30:4-Math.exp(-(time-60)/30)}
+    function bump(side,bx,by,nx=-1,ny=0){
+      if(wreck)return;
+      impact={t:time,x:bx,y:by};v*=.36;
+      slide=side*(78+14*current());w=side*.85;
+      if(over||time<protectedUntil)return;
+      hits++;
+      if(hits<3){
+        protectedUntil=time+immunity;
+        status.textContent=(3-hits)+' Leben übrig.';
+        return;
+      }
+      // Die Kamera bleibt am Aufprallort, damit auch ein frontaler Rückstoß zu sehen ist.
+      protectedUntil=0;
+      const spin=clamp(((bx-x)*ny-(by-y)*nx)/36,-1,1);
+      wreck={t:0,origin:x,dx:175*nx,dy:175*ny+side*24,spin:spin*2.3+side*.75};
+      status.textContent='Das Boot sinkt.';
+      pause.hidden=true;
+      for(const button of paddles)button.hidden=true;
+    }
+    function step(h){
+      if(wreck){sinkStep(h);return}
+      time+=h;
+      const drift=34*current();
+      w*=Math.exp(-5*h);
+      // Nach längerem Verkanten richtet die Strömung den Rumpf aus.
+      if(x>=markX+18){markX=x;markTime=time}
+      if(time-markTime>1.05&&time-contactTime<.35){
+        freeUntil=time+.95;markTime=time;markX=x;
+        freeSide=y<115?1:y>425?-1:contactSide;
+      }
+      if(time<freeUntil){
+        v*=Math.exp(-18*h);w*=Math.exp(-22*h);
+        const target=freeSide*.18;
+        a+=Math.atan2(Math.sin(target-a),Math.cos(target-a))*(1-Math.exp(-6*h));
+        slide+=(freeSide*125-slide)*(1-Math.exp(-18*h));
+      }
+      a+=h*(w-.45*Math.sin(a));
+      v*=Math.exp(-2.05*h);slide*=Math.exp(-2.7*h);
+      // Die Strömung wirkt auch quer oder mit dem Heck voraus.
+      water+=drift*h;
+      x+=Math.max(drift*.35,drift+v*Math.cos(a))*h;
+      y+=(slide+(v+.34*drift)*Math.sin(a))*h;
+      if(!sections.has(Math.floor(x/length)+ahead))terrain();
+      resolveContacts();
+      // Nur der weiteste Punkt flussabwärts zählt. Kreise und Rückstöße bringen keine Extrapunkte.
+      distance=Math.max(distance,Math.floor((x-260)*metresPerUnit));
+      if(distance>best){best=distance;saveBest()}
+      if(wreck)saveBest(true);
+    }
+    function resolveContacts(){
+      const nearby=[],drift=34*current();
+      for(const b of sections.values())for(const o of b.objects)if(Math.abs(x-o.s)<155)nearby.push(o);
+      // Kontakt am Rumpf auflösen. Ein Aufprall darf das Boot kurz zurückwerfen.
+      for(let pass=0;pass<10;pass++){
+        const c=Math.cos(a),sn=Math.sin(a);
+        let depth=0,px,py,nx,ny,lever,obstacle=null;
+        for(const [along,r] of hull){
+          const hx=x+c*along,hy=y+sn*along;
+          for(const side of [0,1]){
+            const normal=side?-1:1,edge=bank(hx,side),d=r-(hy-edge)*normal;
+            if(d>depth){depth=d;nx=0;ny=normal;lever=along;px=hx;py=edge;obstacle=null}
+          }
+          for(const obj of nearby){
+            if(Math.abs(obj.s-hx)>100)continue;
+            for(const [ox,oy,or] of obj.parts){
+              const dx=hx-ox,dy=hy-oy,rr=r+or;
+              if(dx*dx+dy*dy>=rr*rr)continue;
+              const dist=Math.hypot(dx,dy),d=rr-dist;
+              if(d>depth){
+                depth=d;nx=dist?dx/dist:-1;ny=dist?dy/dist:0;lever=along;
+                px=ox+or*nx;py=oy+or*ny;obstacle=obj;
+              }
+            }
+          }
+        }
+        if(depth<.001)break;
+        contactTime=time;
+        if(obstacle){
+          if(time-obstacle.last>.8){
+            obstacle.side=Math.abs(ny)>.3?Math.sign(ny):Math.sign(y-obstacle.cy)||Math.sign(sn)||1;
+            if(obstacle.cy<90)obstacle.side=1;
+            if(obstacle.cy>450)obstacle.side=-1;
+            bump(obstacle.side,px,py,nx,ny);
+          }
+          obstacle.last=time;
+          if(time<freeUntil)obstacle.side=freeSide;
+          const side=contactSide=obstacle.side;
+          if(nx<-.25)slide=side*Math.max(65+.45*drift,side*slide);
+        }else{
+          contactSide=ny;
+          if(time-wallTime>.8)bump(ny,px,py,nx,ny);
+          wallTime=time;slide=ny*Math.max(38,slide*ny);
+        }
+        // Der Bug dreht bei einem seitlichen Treffer stärker als die Bootsmitte.
+        const arm=lever*(c*ny-sn*nx),push=(depth+.003)/(1+arm*arm/900);
+        x+=nx*push;y+=ny*push;a+=arm*push/900;
+      }
+    }
+    function sinkStep(h){
+      const r=wreck;
+      r.t+=h;water+=34*current()*h;
+      if(r.t<=breakAt){
+        const drag=Math.exp(-3.6*r.t);
+        x+=h*(r.dx*drag+12);y+=h*r.dy*drag;a+=h*r.spin*drag;
+        resolveContacts();
+      }
+      if(r.t>=endAt)finish();
+    }
+    function finish(){
+      over=true;
+      saveBest(true);
+      cancelAnimationFrame(frame);frame=0;
+      const result=distance>previousBest?'Neuer Rekord!':'Rekord '+metres(best);
+      q('.ergebnis').textContent=metres(distance);q('[data-result]').textContent=result;
+      status.textContent='Game over. '+metres(distance)+'. '+result;
+      end.hidden=false;hint.hidden=true;pause.hidden=true;
+      for(const button of paddles)button.hidden=true;
+    }
+    function damage(){
+      if(!wreck&&shownDamage===hits)return;
+      shownDamage=hits;
+      const t=wreck?.t??0,split=ease(ramp(t,breakAt,.63)),sink=ramp(t,1.08,1.12);
+      const apart=split+sink*.22,escape=ease(ramp(t,breakAt+.06,.84));
+      fade(parts.wake,.8*(1-ramp(t,0,.3)));
+      fade(parts.dent,hits>=1?1:0);fade(parts.leak,hits>=2?1:0);
+      fade(parts['aft-edge'],split>0?1:0);fade(parts['fore-edge'],split>0?1:0);
+      for(const [key,sign] of [['aft',-1],['fore',1]]){
+        const half=parts[key],depth=key==='aft'?sink:ramp(t,1.23,1.08);
+        // Zuerst tauchen die Bruchkanten ein, die Spitzen bleiben etwas länger sichtbar.
+        fade(half,1-depth**1.45);
+        pose(half,'translate('+(sign*(apart*25+depth*30))+' '+(sign*apart*16)+') rotate('+
+          (sign*(22*apart+19*depth))+') scale('+(1-.78*depth)+' '+(1-.42*depth)+')');
+      }
+      for(const [key,sign] of [['y',1],['p',-1]]){
+        const bob=reduced.matches?0:Math.sin(t*8+sign)*3*escape;
+        const px=sign>0?25:-26,py=-sign*65*escape+bob;
+        pose(parts['paddler-'+key],'translate('+(px+sign*5*escape)+' '+py+') rotate('+(sign*38*escape)+')');
+        fade(parts['ring-'+key],ramp(t,breakAt+.19,.26));
+        pose(parts['arm-'+key],'translate('+(px+11-sign*49*escape)+' '+(-sign*26*escape)+') rotate('+
+          (sign*69*escape)+') scale(1 '+(-sign)+')');
+        fade(parts['arm-'+key],1-ramp(t,1.38,.66));
+      }
+      fade(parts.debris,split>0?1-ramp(t,1.65,.62):0);
+      fade(parts.bubbles,split>0?1:0);
+      if(!split)return;
+      chips.forEach((chip,i)=>{
+        const angle=i*2.4,dist=(38+i*6)*apart;
+        pose(chip,'translate('+(dist*Math.cos(angle))+' '+(dist*Math.sin(angle))+') rotate('+((i+1)*57*apart)+')');
+      });
+      bubbles.forEach((b,i)=>{
+        const p=ramp(t,breakAt+(i%7)*.205,.62+(i%3)*.08);
+        const side=i%2?1:-1;
+        b.setAttribute('cx',side*(22+((i*17)%48)+p*15));
+        b.setAttribute('cy',side*12+Math.sin(i*2.37)*20+Math.cos(i)*p*23);
+        b.setAttribute('r',(2+i%5)*(.45+1.2*p));
+        fade(b,Math.sin(Math.PI*p));
+      });
+    }
+    function paint(){
+      const camera=wreck?.origin??x,elapsed=wreck?.t??0;
+      const drift=ease(ramp(elapsed,breakAt,2.15));
+      const towardMiddle=clamp(270-y,-43,43)*drift;
+      world.setAttribute('transform','translate('+(260-camera)+' 0)');
+      ripples.setAttribute('transform','translate('+((water-camera)%238)+' 0)');
+      boat.setAttribute('transform','translate('+(260+x-camera+28*drift)+' '+(y+towardMiddle)+') rotate('+(a*deg)+') scale(.62)');
+      damage();
+      for(const [oar,start] of [[yellow,lastL],[pink,lastR]]){
+        const p=clamp((time+elapsed-start)/.35,0,1);
+        oar.setAttribute('transform','rotate('+(14-65*Math.sin(Math.PI*p))+')');
+      }
+      const t=impact?(time+elapsed-impact.t)/.42:2;
+      splash.setAttribute('opacity',Math.max(0,1-t));
+      if(t<1)splash.setAttribute('transform','translate('+(260+impact.x-camera)+' '+impact.y+') scale('+(.5+1.1*t)+')');
+      const safe=time<protectedUntil;
+      const dim=safe&&(reduced.matches||Math.floor((time-protectedUntil+immunity)*4)%2===0);
+      boat.setAttribute('opacity',dim ? .58 : 1);
+      const dist=metres(distance),record=metres(best);
+      if(distanceText.textContent!==dist)distanceText.textContent=dist;
+      if(bestText.textContent!==record)bestText.textContent=record;
+      if(full.textContent!=='♥'.repeat(3-hits)||empty.textContent!=='♡'.repeat(hits)){
+        full.textContent='♥'.repeat(3-hits);empty.textContent='♡'.repeat(hits);
+        lives.setAttribute('aria-label',(3-hits)+' von 3 Leben');
+      }
+      hint.hidden=over||(started&&!paused);
+      const cue=paused?'Pause':'Zum Start paddeln';
+      if(hint.textContent!==cue)hint.textContent=cue;
+    }
+    function active(){return started&&!over&&!paused&&visible&&!document.hidden}
+    function advance(t){
+      let dt=Math.max(0,Math.min(.15,(t-now)/1000));now=Math.max(now,t);
+      while(dt>0&&!over){const h=Math.min(dt,1/120);step(h);dt-=h}
+    }
+    function tick(t){
+      frame=0;if(!active())return;
+      advance(t);paint();if(active())frame=requestAnimationFrame(tick);
+    }
+    function sync(){
+      cancelAnimationFrame(frame);frame=0;now=performance.now();
+      title.hidden=started;
+      tools.hidden=started&&!paused;
+      home.hidden=!paused;
+      pause.hidden=!started||over||!!wreck;
+      pause.setAttribute('aria-label',paused?'Weiter':'Pause');
+      q('#pause svg:first-child').toggleAttribute('hidden',paused);
+      q('#pause svg:last-child').toggleAttribute('hidden',!paused);
+      root.classList.toggle('paused',paused);
+      if(active())frame=requestAnimationFrame(tick);else saveBest(true);
+      paint();
+    }
+    function reset(){
+      saveBest(true);previousBest=best;distance=protectedUntil=0;
+      started=paused=over=false;wreck=null;end.hidden=true;
+      for(const button of paddles)button.hidden=false;
+      for(const b of sections.values())b.g.remove();
+      sections.clear();time=a=v=w=slide=water=hits=0;x=260;y=270;
+      markX=x;markTime=freeUntil=freeSide=0;
+      contactTime=-Infinity;contactSide=1;
+      lastL=lastR=wallTime=-Infinity;impact=null;status.textContent='';
+      terrain();sync();
+    }
+    function hit(side){
+      if(over||wreck||paused)return;
+      if(!started){started=true;sync()}
+      advance(performance.now());
+      if(over||wreck){paint();return}
+      if(side>=0){lastL=time;v+=82;w+=1.85;slide+=13}
+      if(side<=0){lastR=time;v+=82;w-=1.85;slide-=13}
+      v=Math.min(v,340);w=clamp(w,-5,5);paint();
+    }
+    // Der Fluss behält seine Breite. Längere Tische zeigen mehr von der Strecke.
+    function layout(){
+      const height=540*Math.max(innerWidth,innerHeight)/Math.min(innerWidth,innerHeight);
+      const behind=Math.max(175,.26*height);
+      map.setAttribute('viewBox','0 '+(740+behind-height)+' 540 '+height);
+      ahead=Math.max(1,Math.ceil((height-behind+125)/length));
+      terrain();
+    }
+    function togglePause(){
+      if(!started||over||wreck)return;
+      paused=!paused;sync();
+    }
+    const held=new Map();
+    function release(id){
+      const button=held.get(id);held.delete(id);
+      if(button&&![...held.values()].includes(button))button.classList.remove('down');
+    }
+    for(const [button,side] of [[paddles[0],1],[paddles[1],-1]]){
+      button.addEventListener('pointerdown',e=>{
+        if(e.button!==0||held.has(e.pointerId))return;
+        e.preventDefault();held.set(e.pointerId,button);button.classList.add('down');
+        try{button.setPointerCapture(e.pointerId)}catch{}
+        hit(side);
+      });
+      button.addEventListener('lostpointercapture',e=>release(e.pointerId));
+      button.addEventListener('keydown',e=>{if(e.repeat)e.preventDefault()});
+      button.addEventListener('click',e=>{if(e.detail===0&&!e.pointerType)hit(side)});
+    }
+    for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e=>release(e.pointerId));
+    window.addEventListener('blur',()=>{for(const id of held.keys())release(id)});
+    root.addEventListener('contextmenu',e=>e.preventDefault());
+    window.addEventListener('keydown',e=>{
+      if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
+      if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();hit(e.code==='ArrowLeft'?1:-1)}
+      if(e.code==='KeyP')togglePause();
+    });
+    q('.nochmal').addEventListener('click',reset);
+    home.addEventListener('click',reset);
+    pause.addEventListener('click',togglePause);
+    const sideKey='river-rush.reverse.v1';
+    try{root.classList.toggle('reverse',localStorage.getItem(sideKey)==='1')}catch{}
+    q('#turn').addEventListener('click',()=>{
+      const reversed=root.classList.toggle('reverse');
+      try{localStorage.setItem(sideKey,reversed?'1':'0')}catch{}
+    });
+    const fullButton=q('#full');
+    fullButton.hidden=!document.fullscreenEnabled;
+    fullButton.addEventListener('click',async()=>{
+      try{
+        if(document.fullscreenElement)await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      }catch{status.textContent='Vollbild ist in diesem Browser nicht verfügbar.'}
+    });
+    document.addEventListener('fullscreenchange',()=>{
+      fullButton.setAttribute('aria-label',document.fullscreenElement?'Vollbild verlassen':'Vollbild');
+      layout();
+    });
+    window.addEventListener('resize',layout);
+    document.addEventListener('visibilitychange',()=>{
+      visible=!document.hidden;
+      if(!visible&&started&&!over&&!wreck)paused=true;
+      sync();
+    });
+    reset();layout();
+  })();
+</script>
+</body>
+</html>

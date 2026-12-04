@@ -30,6 +30,7 @@ button:active,a:active{filter:brightness(1.25)}
 const stage=document.querySelector('#stage'),canvas=document.querySelector('canvas'),controls=document.querySelector('#controls');
 let c=canvas.getContext('2d',{alpha:false});
 const H=900,mid=H/2,TAU=2*Math.PI,ROUND=60,ballR=7,discR=24;
+const border=53,laneCount=10,travel=H-2*border+2*discR,reloadTime=.8;
 const ink='#081c30',cream='#fff3ce',brass='#e9ae52';
 const teams=[
  {name:'Blau',color:'#36d6ff',dark:'#0876bd',light:'#c5faff',dir:1},
@@ -40,10 +41,10 @@ const kinds=[
  {points:3,color:'#a43df0',light:'#d882ff',dark:'#56139b',life:4.3},
  {points:5,color:'#ffb411',light:'#ffe35a',dark:'#ba6206',life:2.6}
 ];
-// Die Mitte bleibt frei. Auch für die inneren Bahnen muss man schräg zielen.
-const rows=[130,258,386,514,642,770],clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a);
 let W,S,origin,pullMax,scale,portrait,dpr,board,mode='menu',now=0,last=0,dirty=true;
 let scores=[0,0],drags=[null,null],snap=[0,0],pulse=[0,0],chains=[null,null],shots=[],targets=[],lanes=[],effects=[];
+let readyAt=[0,0];
 const edge=i=>i?W-origin:origin;
 function resize(){
  const w=innerWidth,h=innerHeight,oldW=W,oldS=S;
@@ -54,7 +55,7 @@ function resize(){
  stage.style.transform=portrait?'translateX('+w+'px) rotate(90deg) scale('+scale+')':'scale('+scale+')';
  canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
  if(oldW&&Math.abs(W-oldW)>.01){
-   const k=(W-2*S+2*discR)/(oldW-2*oldS+2*discR);
+   const k=(W-2*S)/(oldW-2*oldS);
    for(const b of shots){b.x=W/2+(b.x-oldW/2)*k;b.vx*=k}
    effects=[];drags=[null,null];
  }
@@ -64,38 +65,36 @@ function resize(){
  ui();dirty=true;
 }
 
-// Die Zeit läuft ab dem ersten sichtbaren Rand bis zum vollständigen Verschwinden.
-// Eine Gruppe teilt Tempo und Richtung. Der Abstand verhindert Überdeckungen.
-function targetX(t,time){
- const a=clamp((time-t.start)/t.life,0,1),span=W-2*S+2*discR;
+// Jede neue Gruppe bekommt einen seitlichen Versatz innerhalb ihrer unsichtbaren Bahn.
+// Auch bei einem schmalen Tisch bleibt Platz zwischen benachbarten Scheiben.
+function targetX(t){
+ const width=(W-2*S)/laneCount;
+ return S+(t.lane+.5)*width+t.offset*Math.max(0,width/2-discR-3);
+}
+function targetY(t,time){
+ const a=clamp((time-t.start)/t.life,0,1);
  let f=a;
  if(t.back){
    const leg=(1-t.hold)/2;
    f=t.depth*Math.min(a/leg,1,(1-a)/leg);
  }
- return S-discR+span*(t.right?1-f:f);
+ return border-discR+travel*(t.bottom?1-f:f);
 }
-function wave(row,opening=false){
- const lane=lanes[row],center=Math.abs(rows[row]-mid)<100;
- const roll=Math.random(),type=opening?[0,1,0,2,0,1][row]:roll<.54?0:roll<.84?1:2;
+function wave(lane,opening=false){
+ const roll=Math.random(),type=opening?[0,1,0,2,0,1,0,0,1,0][lane]:roll<.56?0:roll<.86?1:2;
  const life=kinds[type].life*rand(.95,1.05);
- const back=opening?row===1||row===4:Math.random()<(center ? .21 : .41);
- const right=back&&(opening?row===1:Math.random()<.5);
- const hold=rand(.25,.43),depth=rand(.34,.78);
- let count=1;
- if(opening)count=row===2?3:row===0?2:1;
- else if(!back&&Math.random()<(center ? .8 : .46))count=Math.random()<.43?3:2;
- const span=W-2*S+2*discR,spacing=clamp(span*(opening ? .115 : rand(.10,.18)),discR*2+16,235);
- const start=now-(opening?[.54,.38,.69,.26,.44,.77][row]*life:0);
- for(let j=0;j<count;j++){
-   targets.push({row,type,back,right,depth,hold,life,start:start+j*spacing*life/span});
- }
- lane.next=Infinity;
+ const back=Math.random()<.36,bottom=Math.random()<.5,offset=rand(-1,1);
+ const hold=rand(.25,.43),depth=rand(.26,.81);
+ const start=now-(opening?rand(.16,.79)*life:0);
+ const group={lane,offset,type,back,bottom,depth,hold,life,start};
+ targets.push(group);
+ if(!back&&Math.random()<.32)targets.push({...group,start:start+rand(.14,.25)*life});
+ lanes[lane].next=Infinity;
 }
 function begin(){
  now=0;scores=[0,0];drags=[null,null];snap=[0,0];pulse=[0,0];chains=[null,null];
- shots=[];targets=[];effects=[];lanes=rows.map(()=>({next:0}));
- rows.forEach((_,i)=>wave(i,true));
+ readyAt=[0,0];shots=[];targets=[];effects=[];lanes=Array.from({length:laneCount},()=>({next:0}));
+ lanes.forEach((_,i)=>wave(i,true));
  setMode('play');
 }
 function setMode(next){
@@ -109,10 +108,11 @@ function aim(i,d){
 }
 function fire(i,d){
  const a=aim(i,d);
- if(a.power*pullMax<14||now>=ROUND)return;
+ // Schon beim Nachladen zielen. Zu frühes Loslassen löst später keinen Schuss aus.
+ if(a.power*pullMax<14||now>=ROUND||now<readyAt[i])return;
  const speed=Math.max(1100,W-2*origin)*(.81+1.72*a.power);
  shots.push({i,x:edge(i),y:mid,vx:a.dx*speed,vy:a.dy*speed,hits:0,total:0});
- snap[i]=.18;
+ readyAt[i]=now+reloadTime;snap[i]=.18;
 }
 // Erster Kontakt zweier bewegter Kreise innerhalb eines Zeitschritts.
 function contact(x,y,vx,vy,r){
@@ -122,8 +122,8 @@ function contact(x,y,vx,vy,r){
  if(!a||b>=0||det<0)return Infinity;
  return p/(-b+Math.sqrt(det));
 }
-function smash(t,b,x){
- const k=kinds[t.type],y=rows[t.row],i=b.i;
+function smash(t,b,x,y){
+ const k=kinds[t.type],i=b.i;
  t.hit=true;scores[i]+=k.points;b.hits++;b.total+=k.points;pulse[i]=.32;
  if(b.hits>1)chains[i]={hits:b.hits,total:b.total,until:now+1.05};
  effects.push({x,y,i,type:t.type,age:0,bits:Array.from({length:12},(_,n)=>{
@@ -137,25 +137,22 @@ function step(dt){
  for(const t of targets){
    const lo=Math.max(from,t.start),hi=Math.min(now,t.start+t.life);
    if(hi<=lo)continue;
+   const tx=targetX(t),ty=targetY(t,lo),dy=targetY(t,hi)-ty;
    for(const b of shots){
-     // Nur der sichtbare Abschnitt zwischen den seitlichen Blenden zählt.
-     const enter=from+((b.vx>0?S-ballR:W-S+ballR)-b.x)/b.vx;
-     const leave=from+((b.vx>0?W-S+ballR:S-ballR)-b.x)/b.vx;
-     const start=Math.max(lo,enter),end=Math.min(hi,leave);
-     if(end<=start)continue;
-     const x0=targetX(t,start),dx=targetX(t,end)-x0;
-     const x=b.x+b.vx*(start-from),y=b.y+b.vy*(start-from);
+     const x=b.x+b.vx*(lo-from),y=b.y+b.vy*(lo-from);
      // Nur eine Berührung der beiden Kreise zählt, auch zwischen zwei Bildern.
-     const f=contact(x-x0,y-rows[t.row],b.vx*(end-start)-dx,b.vy*(end-start),discR+ballR);
+     const f=contact(x-tx,y-ty,b.vx*(hi-lo),b.vy*(hi-lo)-dy,discR+ballR);
      if(f>1)continue;
-     hits.push({t,b,x:clamp(x0+dx*f,S,W-S),time:start+(end-start)*f});
+     const by=y+b.vy*(hi-lo)*f;
+     if(by+ballR<border||by-ballR>H-border)continue;
+     hits.push({t,b,x:tx,y:clamp(ty+dy*f,border,H-border),time:lo+(hi-lo)*f});
    }
  }
  // Bei konkurrierenden Treffern zählt der zeitlich erste. Die Kugel fliegt weiter.
  hits.sort((a,b)=>a.time-b.time);
- for(const h of hits)if(!h.t.hit)smash(h.t,h.b,h.x);
+ for(const h of hits)if(!h.t.hit)smash(h.t,h.b,h.x,h.y);
  for(const b of shots){b.x+=b.vx*dt;b.y+=b.vy*dt}
- shots=shots.filter(b=>b.x>=origin-ballR&&b.x<=W-origin+ballR&&b.y>46&&b.y<H-46);
+ shots=shots.filter(b=>b.x>=origin-ballR&&b.x<=W-origin+ballR&&b.y>border-ballR&&b.y<H-border+ballR);
  targets=targets.filter(t=>!t.hit&&now<t.start+t.life);
  for(const e of effects)e.age+=dt;
  effects=effects.filter(e=>e.age<.64);
@@ -164,9 +161,9 @@ function step(dt){
    drags=[null,null];
    if(!shots.length)setMode('end');
  }else{
-   lanes.forEach((lane,row)=>{
-     if(lane.next===Infinity&&!targets.some(t=>t.row===row))lane.next=now+rand(.16,.55);
-     if(now>=lane.next)wave(row);
+   lanes.forEach((lane,i)=>{
+     if(lane.next===Infinity&&!targets.some(t=>t.lane===i))lane.next=now+rand(.22,.82);
+     if(now>=lane.next)wave(i);
    });
  }
 }
@@ -313,14 +310,9 @@ function drawBoard(){
    line([W/2,mid,W/2+W*Math.cos(a),mid+W*Math.sin(a),W/2+W*Math.cos(b),mid+W*Math.sin(b)],null,0,'#7bffdf09');
  }
  for(let y=0;y<H;y+=17)for(let x=(y%2)*9;x<W;x+=18)dot(x,y,1.5,'#abffe410');
- for(const y of rows){
-   box(S-1,y-2,W-2*S+2,6,2,'#6ef3dc22');
-   box(S-1,y-3,W-2*S+2,5,2,'#06293eaa');
-   for(let x=W/2%80;x<W;x+=80)box(x-4,y-2,8,2,1,'#abdccc35');
- }
- for(const y of rows.slice(1).map((v,i)=>(v+rows[i])/2))for(let j=-2;j<=2;j++){
-   const x=W/2+j*(W-2*S)/5;
-   star(x,y,12,'#a3ead433',4,.39);dot(x-24,y,2,'#a3ead42a');dot(x+24,y,2,'#a3ead42a');
+ for(let j=0;j<27;j++){
+   const x=S+24+((j*.618+.13)%1)*(W-2*S-48),y=90+((j*.277+.33)%1)*(H-180);
+   star(x,y,5+j%7,'#a3ead427',4,.35);
  }
  for(const i of [0,1]){
    const team=teams[i];c.save();
@@ -330,11 +322,6 @@ function drawBoard(){
    box(20,42,S-43,H-84,26,null,'#061c2b',3);
    box(S-16,0,16,H,0,grad(S-16,0,S,0,'#58281a','#ffd580','#bc712c','#402022'));
    box(S,0,7,H,0,'#02152277');
-   for(const y of rows){
-     const gap=discR+7;
-     box(S-16,y-gap,16,2*gap,3,'#071c2c');
-     for(const k of [-1,1])box(S-17,y+gap*k-3,18,6,2,brass);
-   }
    for(const y of [293,607]){line([35,y,S-37,y],'#50636a',2);star(S/2,y,12,team.color,4,.33)}
    for(const y of [80,H-80]){bolt(30,y);bolt(S-38,y)}
    c.restore();
@@ -401,28 +388,35 @@ function sling(i,x,y,size,dx,dy,power,hint,angle=i*Math.PI){
    line([0,v,dx,dy],power>.97?'#fff183':'#ffd574',8-power*3);
    dot(0,v,9,brass,ink,2);dot(-2,v-3,3,cream);
  }
- dot(dx,dy,35,team.color+'26',team.color,2);
- marble(dx,dy,mode==='play'?ballR/size:28,i);
+ const loading=mode==='play'&&now<readyAt[i];
+ dot(dx,dy,35,loading?'#10233299':team.color+'26',loading?'#68808a':team.color,2);
+ if(!loading)marble(dx,dy,mode==='play'?ballR/size:28,i);
  c.restore();
 }
 function launcher(i){
  const x=edge(i),dir=teams[i].dir,team=teams[i],d=drags[i],a=d?aim(i,d):null;
- const k=Math.min(1,origin/152),power=a?.power||0;
+ const k=Math.min(1,origin/152),power=a?.power||0,loading=now<readyAt[i];
  let dx=snap[i]?Math.sin(snap[i]*46)*snap[i]*85:0,dy=0;
  if(power){
    dx=-a.dx*dir*pullMax*power/k;dy=-a.dy*dir*pullMax*power/k;
-   c.save();c.globalAlpha=.85;
+   c.save();c.globalAlpha=loading ? .52 : .85;
    for(let dist=40;dist<W;dist+=23){
      const px=x+a.dx*dist,py=mid+a.dy*dist;
      if(px<origin||px>W-origin||py<61||py>H-61)break;
-     dot(px,py,2.5,team.color,ink,1);
+     dot(px,py,2.5,loading?'#e2e9ed':team.color,ink,1);
    }
    c.restore();
  }
- sling(i,x,mid,k,dx,dy,power,!d&&!snap[i]);
+ sling(i,x,mid,k,dx,dy,power,!loading&&!d&&!snap[i]);
+ if(loading){
+   // Der Ring bleibt an der Schleuder sichtbar, auch wenn der Finger schon wieder zieht.
+   const progress=clamp(1-(readyAt[i]-now)/reloadTime,0,1),start=i?Math.PI:0;
+   dot(x,mid,37*k,null,ink,9);
+   c.beginPath();c.arc(x,mid,37*k,start,start+progress*TAU);paint(null,team.color,6);
+ }
  if(power){
    const px=x+dir*dx*k,py=mid+dir*dy*k;
-   c.beginPath();c.arc(px,py,40*k,-Math.PI/2,-Math.PI/2+power*TAU);paint(null,team.color,6);
+   c.beginPath();c.arc(px,py,40*k,-Math.PI/2,-Math.PI/2+power*TAU);paint(null,loading?'#879ea8':team.color,6);
  }
 }
 function hud(i){
@@ -456,9 +450,9 @@ function drawEffects(){
 }
 function game(){
  c.drawImage(board,0,0,W,H);
- c.save();c.beginPath();c.rect(S,53,W-2*S,H-106);c.clip();
+ c.save();c.beginPath();c.rect(S,border,W-2*S,H-2*border);c.clip();
  for(const t of targets)if(now>=t.start){
-   const x=targetX(t,now),y=rows[t.row];
+   const x=targetX(t),y=targetY(t,now);
    disc(x,y,discR,t.type);
    if(t.type===2)glint(x+discR*.56,y-discR*.69,6+3*Math.sin(now*9));
  }

@@ -34,4 +34,8 @@ Airhockey und Mole Rush lassen sich direkt in der jeweiligen HTML-Datei bearbeit
 
 ## Zwischen Geräten wechseln
 
-Änderungen in GitHub sichern und geprüfte Änderungen in den Hauptzweig übernehmen. Auf dem Tischrechner im Projektordner mit `git pull --ff-only` aktualisieren und das Spiel im Browser neu laden. Einzelne HTML-Dateien lassen sich auch direkt aus GitHub herunterladen.
+Änderungen in GitHub sichern und geprüfte Änderungen in den Hauptzweig `main` übernehmen.
+
+Auf einem neuen Windows-PC einmal [Git für Windows](https://git-scm.com/install/windows) installieren. Die Datei [Spiele_aktualisieren.cmd](Spiele_aktualisieren.cmd) einzeln in den gewünschten Ordner kopieren und doppelklicken. Beim ersten Start mit einem GitHub-Konto mit Zugriff auf das private Projekt anmelden. Die Spiele liegen anschließend im Unterordner `Touchtisch-Games`.
+
+Für spätere Updates dieselbe CMD erneut starten und das Spiel im Browser neu laden. Die CMD funktioniert auch im geklonten Projektordner. Bei eigenen Änderungen an Projektdateien oder einer abweichenden lokalen Historie bricht sie ab. Zum Spielen reicht weiterhin die jeweilige HTML-Datei.

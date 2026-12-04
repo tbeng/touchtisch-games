@@ -292,7 +292,7 @@ const pictures={"images":{"bulb":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
 // Klassisch. Die Zeitschranke und die sichtbare Uhr verwenden dieselbe Uhr.
 // Flug, Aufdecken und Rückmeldung zählen nicht zur Antwortzeit.
 const classicMS={reveal:460,flight:280,answer:1500,back:240,verdict:480};
-let previousSeat=null,dialFrame=0,comparisonArt=null;
+let previousSeat=null,dialFrame=0,comparisonArt=null,answerArt=null;
 function classicStep(next){
   phase=next;
   if(next==='live'||next==='answer')startAt=now();
@@ -302,6 +302,7 @@ function classicStep(next){
 function pressBuzz(s){
   if(paused||phase!=='live'||!buzz(g,s,classicHard))return;
   elapsed+=now()-startAt;
+  if(classicHard)answerArt=randomArt(classicPair(g)[0],comparisonArt);
   classicStep('flight');
 }
 function answerClassic(symbol){
@@ -323,6 +324,7 @@ function classicNext(){
   if(phase==='verdict'&&!hit.correct){classicStep('back');return}
   if(phase!=='verdict'&&phase!=='back')return;
   const retry=hit.retry,duel=!!g.duel;
+  answerArt=null;
   if(!retry)comparisonArt=null;
   previousSeat=hit.seat;
   settleClassic(g,hit.symbol);hit=null;
@@ -447,16 +449,26 @@ function tint(k,ink){
   if(source.naturalWidth)paint();else source.addEventListener('load',paint,{once:true});
   return canvas;
 }
-function comparisonCard(id,b,highlight){
-  const card=drawCard(ui,id,...b,0,'white',null,highlight,'stack next-card');
-  if(!classicHard)return card;
-  // Die acht Bilder über Pause, Resize und weitere Versuche hinweg wiederverwenden.
-  comparisonArt??=Object.fromEntries(cards[id].map(k=>[k,tint(k,inks[Math.floor(Math.random()*inks.length)])]));
+function randomArt(id,comparison=null){
+  return Object.fromEntries(cards[id].map(k=>{
+    // Beim Buzz wechselt jedes Motiv seine Grundfarbe. Auch beim gemeinsamen
+    // Motiv sollen die beiden Karten verschiedene Farben zeigen.
+    const choices=comparison?inks.filter(c=>c!==originalInk[k]&&c!==comparison[k]?.ink):inks;
+    const ink=choices[Math.floor(Math.random()*choices.length)];
+    return [k,{ink,canvas:tint(k,ink)}];
+  }));
+}
+function applyArt(card,images){
   for(const spot of card.children){
     const art=spot.firstElementChild;
     art.style.background='none';
-    art.append(comparisonArt[spot.dataset.symbol]);
+    art.append(images[spot.dataset.symbol].canvas);
   }
+}
+function comparisonCard(id,b,highlight){
+  const card=drawCard(ui,id,...b,0,'white',null,highlight,'stack next-card');
+  // Die Vergleichsfarben gelten für das ganze Paar, die Antwortfarben für einen Versuch.
+  if(classicHard)applyArt(card,comparisonArt??=randomArt(id));
   return card;
 }
 function classicBoard(){
@@ -486,6 +498,7 @@ function classicBoard(){
   const key=hit?.symbol,selected=key?mark(key,hit.correct?'good':'bad'):null;
   const card=drawCard(holder,first,d/2,d/2,d,0,phase==='answer'?'white':colors[s],phase==='answer'?answerClassic:null,selected,
     hit?(hit.correct?'won':'miss'):'',answerSpots(first));
+  if(classicHard)applyArt(card,answerArt);
   moveSpots(card);
   if(solved&&!hit.correct)card.querySelector('[data-symbol="'+hit.solution+'"]').classList.add('good');
   if(phase==='flight'){fly(holder,a,hand);return}
@@ -502,7 +515,7 @@ const angles=[0,0,90,180,180,-90];
 const names='Glühbirne Anker Spinne Baum Babyflasche Bombe Schneemann Lebkuchenmann Lippen Kerze Kaktus Schloss Karotte Springer Katze Hund Ziel Schere Schlüssel Notenschlüssel Clown Marienkäfer Herz Stift Delfin Dinosaurier Hand Drache Blitz Geist Feuer Ahornblatt Blume Schneeflocke Käse Eiswürfel Tropfen Uhr Iglu Mond Schildkröte Sonnenbrille Hammer Auge Vogel Kleeblatt Verkehrsschild Ausrufezeichen Fragezeichen Apfel Sonne Farbkleckse Totenkopf Spinnennetz Auto Yin-Yang Zebra'.split(' ');
 const labels=Object.fromEntries(Object.keys(pictures.images).map((k,i)=>[k,names[i]]));
 const modes=[
- ['classic','Klassisch','Gemeinsames Motiv entdeckt? Buzzern! Nach der Landung hast du 1,5 Sekunden zum Antippen. Bei einem Fehler setzt du für dieses Paar aus. In Hard hat die Vergleichskarte Zufallsfarben. Auf der goldumrandeten Karte wechseln die Motive beim Flug den Platz.'],
+ ['classic','Klassisch','Gemeinsames Motiv entdeckt? Buzzern! Nach der Landung hast du 1,5 Sekunden zum Antippen. Bei einem Fehler setzt du für dieses Paar aus. In Hard hat die Vergleichskarte Zufallsfarben. Auf deiner Karte wechseln beim Flug alle Motive Farbe und Platz.'],
  ['tower','Der Turm','Tippe auf deiner Karte das Motiv an, das auch in der Mitte liegt. Wer zuerst trifft, bekommt die Mitte als neue Karte. Der höchste Stapel gewinnt.'],
  ['well','Der Brunnen','Tippe auf deiner Karte das Motiv aus der Mitte an. Deine Karte wandert in die Mitte. Wer zuerst alle Karten ablegt, gewinnt.'],
  ['potato','Heiße Kartoffel','Finde auf deiner Karte ein Motiv eines anderen Platzes und tippe es an. Dein Stapel wandert dorthin. Bleibt er bei dir, zählt er gegen dich. Nach fünf Runden gewinnt die kleinste Summe.'],
@@ -866,7 +879,7 @@ function countdown(){
   phase='count';schedule(1950);draw();
 }
 function resetTransient(){
-  cancelAnimationFrame(dialFrame);previousSeat=null;comparisonArt=null;
+  cancelAnimationFrame(dialFrame);previousSeat=null;comparisonArt=null;answerArt=null;
   clearTimeout(timer);choice={};wrong={};hit=null;paused=false;help=false;
 }
 function home(){resetTransient();phase='menu';g=null;draw()}

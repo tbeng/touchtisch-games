@@ -14,7 +14,7 @@ if errorlevel 1 (
 pushd "%~dp0" || exit /b 1
 if exist ".git" goto update
 if exist "Touchtisch-Games\.git" goto installed
-echo Lade die drei Spiele von GitHub. Bei Bedarf bitte im Browser anmelden.
+echo Lade die drei Spiele von GitHub.
 git clone --branch main --single-branch "%repo%" "Touchtisch-Games"
 if errorlevel 1 goto failed
 

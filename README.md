@@ -36,6 +36,12 @@ Airhockey und Mole Rush lassen sich direkt in der jeweiligen HTML-Datei bearbeit
 
 Änderungen in GitHub sichern und geprüfte Änderungen in den Hauptzweig `main` übernehmen.
 
-Auf einem neuen Windows-PC einmal [Git für Windows](https://git-scm.com/install/windows) installieren. Die Datei [Spiele_aktualisieren.cmd](Spiele_aktualisieren.cmd) einzeln in den gewünschten Ordner kopieren und doppelklicken. Beim ersten Start mit einem GitHub-Konto mit Zugriff auf das private Projekt anmelden. Die Spiele liegen anschließend im Unterordner `Touchtisch-Games`.
+Auf einem neuen Windows-PC einmal [Git für Windows](https://git-scm.com/install/windows) installieren. Dann im gewünschten Ordner die Eingabeaufforderung öffnen und das öffentliche Projekt ohne Anmeldung herunterladen.
+
+```cmd
+git clone https://github.com/tbeng/touchtisch-games.git
+```
+
+Im Ordner `touchtisch-games` liegen die drei Spiele und [Spiele_aktualisieren.cmd](Spiele_aktualisieren.cmd). Alternativ kann man die CMD einzeln herunterladen und doppelklicken. Sie legt dann selbst einen Unterordner `Touchtisch-Games` an.
 
 Für spätere Updates dieselbe CMD erneut starten und das Spiel im Browser neu laden. Die CMD funktioniert auch im geklonten Projektordner. Bei eigenen Änderungen an Projektdateien oder einer abweichenden lokalen Historie bricht sie ab. Zum Spielen reicht weiterhin die jeweilige HTML-Datei.

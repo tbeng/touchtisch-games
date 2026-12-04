@@ -235,19 +235,76 @@ function resize(){
 resize();addEventListener('resize',resize);
 // One immutable sequence drives both arenas. Positions are evaluated from the same clock.
 function schedule(){
- const out=[],speed=[2.55,2.05,1.64][level],gap=[2.18,1.62,1.23][level];
- for(let t=0;t<59;t+=gap*rand(.9,1.14)*(1-.22*t/60)){
-  const n=1+Math.floor(rand(0,level===0?2:3))+(t>30&&level===2?1:0);
-  const hazard=t>3&&Math.random()<[.18,.39,.58][level],count=n+Number(hazard);
-  const bad=hazard?Math.floor(rand(0,count)):-1;
-  const spacing=.126,span=(count-1)*spacing,base=rand(.13+span/2,.87-span/2),drift=rand(-.12,.12);
-  const height=rand(.245,.365),duration=speed*rand(.94,1.08)*(1-.13*t/60);
-  for(let j=0;j<count;j++){
-   const x=base+(j-(count-1)/2)*spacing;
-   out.push({type:j===bad?'bomb':kinds[Math.floor(rand(0,kinds.length))],
-    t:t+j*rand(.035,.105),d:duration*rand(.95,1.05),x,
-    dx:Math.sign(drift)*Math.min(Math.abs(drift+rand(-.025,.025)),2*(Math.min(x,1-x)-.13)),height:height+rand(-.03,.03),
-    size:[.058,.053,.048][level]*rand(.96,1.04),spin:rand(-2,2)});
+ const out=[],hazards=[],size=[.058,.053,.048][level],flight=[2.22,1.82,1.48][level];
+ const pick=n=>Math.floor(Math.random()*n),sign=()=>pick(2)?1:-1;
+ // Draw without replacement so every round mixes rhythms, even on easy.
+ let bag=[],previous='',t=0,wave=0;
+ while(t<59){
+  if(!bag.length)bag=['combo','combo','run','pairs','fan','zigzag','steps','single'];
+  const choices=bag.filter(k=>k!==previous);
+  const pattern=choices.length?choices[pick(choices.length)]:bag[0];
+  bag.splice(bag.indexOf(pattern),1);
+  const combo=pattern==='combo',dir=sign(),tilt=sign();
+  const n=({combo:5+pick(2),run:3+pick(3),pairs:4,fan:2+pick(2)+Number(level>0),
+   zigzag:2+pick(2)+Number(level>0),steps:3+pick(3),single:1+pick(2)})[pattern];
+  const d=flight*rand(.94,1.06)*(1-.12*t/60);
+  const step=rand(.124,.139),span=(n-1)*step,center=rand(.14+span/2,.86-span/2);
+  const drift=rand(-.15,.15),peak=rand(.268,.34);
+  const beat=rand(.17,.29)*d/1.85,roll=rand(.012,.057);
+  let last=0;
+  for(let j=0;j<n;j++){
+   const f=n===1?0:j/(n-1)-.5;
+   let x=center+dir*f*span,dx=drift,h=peak,delay=0,duration=d*rand(.94,1.06);
+   switch(pattern){
+    case 'combo': // A clean, tilted line near the apex, sometimes arriving in reverse.
+     delay=j*roll;h+=tilt*f*.085;duration=d;break;
+    case 'run': // Rapid individual throws travel along the edge.
+     delay=j*beat;h+=rand(-.047,.047);break;
+    case 'pairs':
+     delay=Math.floor(j/2)*beat*2.2+(j%2)*.04;h+=j<2?-.046:.046;break;
+    case 'fan':
+     delay=Math.abs(f)*.14;dx=dir*f*.5;h+=.045-.16*Math.abs(f);break;
+    case 'zigzag':
+     x=.5+dir*(j%2?1:-1)*(.28-.064*j);
+     delay=j*beat*.86;h+=j%2?.048:-.048;break;
+    case 'steps':
+     delay=j*beat*.55;h+=tilt*f*.16;break;
+    case 'single':
+     delay=j*beat*1.5;dx=dir*.36;h+=rand(-.05,.05);break;
+   }
+   // Keep both ends of the arc clear of the corner controls.
+   const limit=2*(Math.min(x,1-x)-.13);
+   dx=Math.max(-limit,Math.min(limit,dx));
+   last=Math.max(last,delay);
+   if(t+delay+duration*.48>=60)continue;
+   out.push({wave,pattern,type:kinds[pick(kinds.length)],t:t+delay,d:duration,x,dx,
+    height:Math.min(.395,Math.max(.21,h)),size:size*rand(.96,1.04),spin:rand(-2,2)});
+  }
+  if(!combo&&t>2&&Math.random()<[.36,.66,.92][level])
+   hazards.push({wave,pattern,type:'bomb',t,d,x:0,dx:0,height:0,size,spin:0});
+  // Alternate short gaps and breathing room. Let the long swipes clear.
+  t+=d*(rand(.56,.94)+[.16,.045,0][level])+last*.48+(combo ? .16*d : 0);
+  previous=pattern;wave++;
+ }
+ // Place hazards after planning all fruit, including the following wave.
+ // Leave combo windows clear and reject paths that would hide a fruit.
+ for(const b of hazards){
+  if(b.t+b.d*.5>=60)continue;
+  const launch=b.t,flightTime=b.d,near=out.filter(o=>o.t<launch+flightTime+.26&&o.t+o.d>launch-.18);
+  for(let attempt=0;attempt<48;attempt++){
+   b.t=launch+rand(-.18,.26);b.x=rand(.14,.86);b.dx=rand(-.02,.02);b.height=rand(.21,.39);
+   b.d=flightTime*rand(.76,1);
+   if(b.t+b.d*.5>=60)continue;
+   const blocked=near.some(o=>{
+    for(let s=Math.max(b.t,o.t);s<Math.min(b.t+b.d,o.t+o.d);s+=.045){
+     const a=pos(o,s),v=pos(b,s);
+     if(a.y>H+.5*a.r||v.y>H+.5*v.r)continue;
+     const clearance=o.pattern==='combo'?1.32:1.02;
+     if(Math.hypot(a.x-v.x,a.y-v.y)<clearance*(a.r+v.r))return true;
+    }
+    return false;
+   });
+   if(!blocked){out.push(b);break}
   }
  }
  return out.sort((a,b)=>a.t-b.t);

@@ -72,7 +72,7 @@ button:active{filter:brightness(1.15);translate:0 2px}
 'use strict';
 // Coordinates are in units of a 900-high table. A match keeps its geometry on resize.
 const H=900, EDGE=52, CUT=46, R=34, PULL=144, DEAD=13, DT=1/180, DRAG=315;
-const ROUNDS=3, WAVES=3, COUNT=2.1, TAU=Math.PI*2;
+const ROUNDS=3, WAVES=3, COUNT=2.1, SETTLE=.65, FADE=.54, TAU=Math.PI*2;
 const rings=[[64,5],[138,3],[220,1]];
 const teams=[
   {name:'Rot',color:'#ff3954',dark:'#ab1033',light:'#ff9f98',sx:1,sy:1},
@@ -89,8 +89,14 @@ function onIce(g,b){
 }
 function points(g,b){
   if(!onIce(g,b))return 0;
-  const d=dist(b,center(g));
-  return rings.find(([r])=>d<=r)?.[1]||0;
+  // The circular base counts, including exact tangency at the painted edge.
+  const nearest=dist(b,center(g))-R;
+  return rings.find(([r])=>nearest<=r+1e-9)?.[1]||0;
+}
+function visibility(g,b){
+  if(g.phase!=='settle'||points(g,b))return 1;
+  const t=clamp(g.timer/FADE,0,1);
+  return t*t*(3-2*t);
 }
 function match(n,w){
   const ids=n===2?[0,3]:n===3?[0,1,2]:[0,1,2,3];
@@ -99,24 +105,11 @@ function match(n,w){
   prepare(g);
   return g;
 }
-// A short shot can stop right on the launch mark. Move the next sling to
-// the nearest clear spot in the same corner, without disturbing earlier shots.
-function freeSpot(g,p){
-  const {sx,sy}=teams[p.id];
-  const base={x:sx>0?200:g.w-200,y:sy>0?190:H-190};
-  for(let r=0;r<=360;r+=12){
-    for(let k=0;k<(r?32:1);k++){
-      const a=k*TAU/32,x=base.x+sx*r*Math.cos(a),y=base.y+sy*r*Math.sin(a);
-      if(Math.min(x,g.w-x,y,H-y)<168 || (sy>0?y:H-y)>380)continue;
-      if(g.bodies.every(b=>dist(b,{x,y})>2*R+8))return {x,y};
-    }
-  }
-  return base;
-}
 function prepare(g){
   g.phase='aim';g.timer=0;
   for(const p of g.players){
-    p.base=freeSpot(g,p);
+    const {sx,sy}=teams[p.id];
+    p.base={x:sx>0?200:g.w-200,y:sy>0?190:H-190};
     p.home=Math.atan2(H/2-p.base.y,g.w/2-p.base.x);
     p.angle=p.home;p.pull=0;p.ready=false;p.drag=null;
   }
@@ -236,7 +229,7 @@ function tick(g,dt){
   if(g.paused)return;
   g.time+=dt;
   if(g.phase==='slide'){
-    if(!physics(g,dt)){g.phase='settle';g.timer=.65}
+    if(!physics(g,dt)){g.phase='settle';g.timer=SETTLE}
     return;
   }
   if(g.timer<=0)return;
@@ -248,6 +241,8 @@ function tick(g,dt){
     case 'count':g.phase='snap';g.timer=.12;break;
     case 'snap':launch(g);break;
     case 'settle':
+      // Recheck every piece, including ones knocked out by a later shot.
+      g.bodies=g.bodies.filter(b=>points(g,b)>0);
       if(g.wave<WAVES){g.wave++;prepare(g)}else finishRound(g);
       break;
     case 'score':g.phase=g.round===ROUNDS?'end':'between';break;
@@ -313,12 +308,13 @@ function makeField(g){
   poly(coast,navy,'#0db1cf',24);poly(coast,'#b5f2ff','#4edaff',14);
   c.save();path(coast,true);c.clip();
   if($('ice').naturalWidth)c.drawImage($('ice'),0,0,w,H);
-  // Painted scoring zones. The white outlines share the physics radii.
+  // Keep the entire white border inside the scoring radius.
   local(w/2,H/2,0,()=>{
-    dot(0,0,229,null,'#116ca79c',2);
-    dot(0,0,220,gradient(-220,440,'#147be2ea','#134fbbdf','#107feae8'),white,6);
-    dot(0,0,138,gradient(-138,276,'#ff5763ef','#ec254bec','#bf154ae6'),white,7);
-    dot(0,0,64,gradient(-64,128,'#fff361','#ffbe0c','#ff9212'),white,7);
+    const paints=[['#fff361','#ffbe0c','#ff9212'],['#ff5763ef','#ec254bec','#bf154ae6'],['#147be2ea','#134fbbdf','#107feae8']];
+    for(let i=rings.length-1;i>=0;i--){
+      const r=rings[i][0],border=i===2?6:7;
+      dot(0,0,r-border/2,gradient(-r,2*r,...paints[i]),white,border);
+    }
     for(let j=0;j<64;j++){
       const a=j*TAU/64,cs=Math.cos(a),sn=Math.sin(a),r=j%4?210:201;
       line([[cs*r,sn*r],[cs*214,sn*214]],'#dffaff9c',j%4?1.6:3);
@@ -344,7 +340,7 @@ function penguin(id,x,y,angle,flap=0,hit=false,scale=1){
   local(x,y,angle-Math.PI/2,()=>{
     c.scale(scale,scale);
     dot(1,4,R+2,'#00347440');
-    dot(0,0,R,t.color,ink,2.7);dot(0,0,R-3,null,t.light,2);
+    dot(0,0,R-1.35,t.color,ink,2.7);dot(0,0,R-4,null,t.light,2);
     for(const s of [-1,1]){
       oval(s*13,-26,8,12,'#ff9b19','#8f4716',1.5,-s*.35);
       oval(s*30,0,8,19,ink,'#102944',1,s*(.68+flap*.65));
@@ -372,6 +368,23 @@ function penguin(id,x,y,angle,flap=0,hit=false,scale=1){
     dot(0,-17,7,white);mark(id,0,-17,4.1);
     dot(0,-30,7.4,t.light,t.dark,1.5);dot(-2,-32,3.2,white);
   });
+}
+// Fade the assembled character as one image, so its face and hat stay opaque
+// relative to each other. Only stationary pieces outside the rings need this.
+const fadingSprites=new WeakMap();
+function drawBody(g,b){
+  const alpha=visibility(g,b);
+  const flap=b.hit?Math.sin(g.time*45):.18*Math.sin(g.time*13)*Math.min(1,Math.hypot(b.vx,b.vy)/80);
+  if(alpha===1){penguin(b.id,b.x,b.y,b.angle,flap,b.hit>0);return}
+  let sprite=fadingSprites.get(b);
+  if(!sprite){
+    sprite=document.createElement('canvas');sprite.width=sprite.height=224;
+    const main=c;
+    c=sprite.getContext('2d');c.scale(2,2);c.lineJoin=c.lineCap='round';
+    penguin(b.id,56,56,b.angle,flap,b.hit>0);
+    c=main;fadingSprites.set(b,sprite);
+  }
+  c.globalAlpha=alpha;c.drawImage(sprite,b.x-56,b.y-56,112,112);c.globalAlpha=1;
 }
 function sling(g,p){
   const t=teams[p.id],b=p.base,a=p.angle,ready=p.ready,active=p.pull>=DEAD;
@@ -460,7 +473,7 @@ function render(g){
     c.globalAlpha=1;
   }
   for(const b of g.bodies){
-    penguin(b.id,b.x,b.y,b.angle,b.hit?Math.sin(g.time*45):.18*Math.sin(g.time*13)*Math.min(1,Math.hypot(b.vx,b.vy)/80),b.hit>0);
+    drawBody(g,b);
     const value=points(g,b);
     if(value&&['settle','score','aim','count','snap'].includes(g.phase)){
       const top=teams[b.id].sy>0;

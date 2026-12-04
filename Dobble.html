@@ -40,6 +40,11 @@ svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-l
 .mode .arrow{width:17%}
 .mode .name{width:66%;font-size:24px;color:#fff;font-weight:950}
 .mode svg{width:30px;height:30px}
+.sizes{gap:4px;padding:4px 5px;border-radius:40px;background:#2d1058;box-shadow:inset 0 0 0 2px #ffffff42}
+.sizes div{display:grid;place-items:center;width:46px}
+.sizes svg{width:28px;height:28px}
+.sizes button{height:100%;flex:1;border-radius:30px}
+.sizes button[aria-pressed=true]{background:var(--gold);color:var(--deep)}
 .art{display:block;background:var(--pic) center/contain no-repeat;pointer-events:none}
 .title{font-family:"Arial Black",Arial,sans-serif;font-weight:1000;font-style:italic;letter-spacing:-.073em;line-height:1;color:var(--gold);-webkit-text-stroke:.066em #35105e;paint-order:stroke fill;text-shadow:0 .054em 0 #35105e,0 .08em 0 #35105e;filter:drop-shadow(0 3px 0 #fff6ce) drop-shadow(0 -2px 0 #fff6ce) drop-shadow(3px 0 0 #fff6ce) drop-shadow(-3px 0 0 #fff6ce) drop-shadow(0 8px 0 #260b4e);pointer-events:none}
 .spark{background:var(--gold);clip-path:polygon(50% 0,61% 33%,100% 50%,63% 62%,50% 100%,37% 64%,0 50%,37% 35%)}
@@ -137,11 +142,14 @@ function potatoRound(g){
   g.round++;
   for(const p of g.players)p.pile=[g.draw.pop()];
 }
-function deal(mode,seats){
+const defaultClassicSize=30;
+function deal(mode,seats,classicSize=defaultClassicSize){
   if(!['classic','tower','well','potato','gift','triple'].includes(mode)||!seats.length||new Set(seats).size!==seats.length||
     seats.some(s=>!Number.isInteger(s)||s<0||s>5)||(['gift','potato'].includes(mode)&&seats.length<2))throw Error('Ungültige Platzwahl');
   const g={mode,draw:deck(),players:seats.map(seat=>({seat,pile:[],score:0})),table:[],round:0,duel:null,winner:null};
   if(mode==='classic'){
+    if(![defaultClassicSize,cards.length].includes(classicSize))throw Error('Ungültige Kartenzahl');
+    g.draw.length=classicSize;
     g.table=[g.draw.pop(),g.draw.pop()];
     g.buzz={seat:null,blocked:[],discard:[]};
   }else if(mode==='potato')potatoRound(g);
@@ -469,6 +477,7 @@ function layout(id){
 }
 const faces=cards.map((_,i)=>layout(i));
 let W=1600,C=800,mode=0,g=null,joined=new Set(),paused=false,help=false,sound=false,audio=null;
+let classicSize=defaultClassicSize;
 let phase='menu',left=0,until=0,timer=0,hit=null,choice={},wrong={},startAt=0,elapsed=0;
 const now=()=>performance.now();
 function tone(f,d=.08,end=f){
@@ -557,6 +566,15 @@ function menu(){
     btn(b,'arrow','Vorheriges Spiel',svg('prev'),()=>switchMode(-1));
     btn(b,'name','Regeln · '+modes[mode][1],modes[mode][1],()=>{help=true;draw()});
     btn(b,'arrow','Nächstes Spiel',svg('next'),()=>switchMode(1));
+    if(modes[mode][0]==='classic'){
+      const sizes=box(ui,'sizes',C,y+(a?86:-86),232,56,a);
+      sizes.setAttribute('role','group');sizes.ariaLabel='Kartenzahl';
+      node(sizes,'',svg('stack'));
+      for(const n of [defaultClassicSize,cards.length]){
+        const option=btn(sizes,'',n+' Karten',String(n),()=>{classicSize=n;draw()});
+        option.setAttribute('aria-pressed',String(n===classicSize));
+      }
+    }
     if(joined.size===1&&['gift','potato'].includes(modes[mode][0]))
       box(ui,'sub',C,y+(a?71:-71),320,40,a,'Ab zwei Personen');
   }
@@ -752,7 +770,7 @@ function home(){resetTransient();phase='menu';g=null;draw()}
 function start(){
   if(!joined.size||joined.size<2&&['gift','potato'].includes(modes[mode][0]))return;
   resetTransient();elapsed=0;
-  g=deal(modes[mode][0],[...joined].sort((a,b)=>a-b));countdown();
+  g=deal(modes[mode][0],[...joined].sort((a,b)=>a-b),classicSize);countdown();
 }
 function pause(){
   if(!g||phase==='end'||paused)return;

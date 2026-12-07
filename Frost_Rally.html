@@ -16,6 +16,8 @@ button:focus-visible{outline:3px solid white;outline-offset:4px}
 .tool svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #home{left:calc(50% - min(18.5vh,14vw))}
 #pause{left:calc(50% + min(18.5vh,14vw))}
+.tracks[hidden]~#home{left:calc(50% - 36vh)}
+.tracks[hidden]~#pause{left:calc(50% + 36vh)}
 .laps,.tracks{position:fixed;top:92.7%;transform:translate(-50%,-50%);display:grid;gap:.5vh;padding:.75vh;border:1px solid #b58178;border-radius:2vh;background:#101422fa;box-shadow:0 .5vh 0 #180d17ab;color:#ffdfc1;text-align:center;font:800 min(1.8vh,1.4vw) Arial,sans-serif;letter-spacing:.15em}
 .laps{left:75%;width:min(30vh,22vw);grid-template-columns:repeat(3,1fr)}
 .tracks{left:25%;width:min(39vh,25vw);height:10.7vh;grid-template-columns:23% 1fr 23%;align-items:stretch}
@@ -128,23 +130,21 @@ function finish(winners,subtitle=''){
 function pause(){if(phase==='play'||phase==='count'){previous=phase;phase='pause';held.clear()}}
 function resume(){phase=previous;held.clear();awake();acc=0;last=0}
 function throttle(i){for(const input of held.values())if(input.i===i)return input.gas;return 0}
-// Project motion onto the inward axis of the player's edge. Measure in
-// table units, independently of pixel density and canvas render scale.
-const throttleTravel=84,neutralTravel=3;
+// The entire rail is usable on every touch. Right is local to the player.
+const throttleTravel=380;
 function grabThrottle(p,e){
  if(phase!=='play'&&phase!=='count')return;
  for(const input of held.values())if(input.i===p.i)return;
- const a=seats[p.i].a,scale=H/innerHeight;
- const dx=sin(a)*scale,dy=-cos(a)*scale;
- held.set(e.pointerId,{i:p.i,dx,dy,origin:e.clientX*dx+e.clientY*dy,gas:0})
+ held.set(e.pointerId,{i:p.i,gas:0});
+ slideThrottle(e)
 }
 function slideThrottle(e){
  const input=held.get(e.pointerId);
  if(!input)return;
- const pos=e.clientX*input.dx+e.clientY*input.dy;
- // Sliding beyond either stop must not add dead travel on the way back.
- input.origin=clamp(input.origin,pos-throttleTravel-neutralTravel,pos);
- input.gas=clamp((pos-input.origin-neutralTravel)/throttleTravel,0,1)
+ const s=seats[input.i],x=e.clientX*W/innerWidth-s.x,y=e.clientY*H/innerHeight-s.y;
+ const level=.5+(x*cos(s.a)+y*sin(s.a))/throttleTravel;
+ // Allow a little finger jitter at the stops, especially for the zero brake.
+ input.gas=level<.01?0:level>.99?1:level
 }
 function zone(x,y,w,h,fn,r=0){
  const m=c.getTransform().inverse();zones.push({x,y,w,h,m,fn,r})
@@ -757,10 +757,12 @@ const circuits=[
 ];
 
 // Round each polygon corner with a tangent circular arc.
-const RETURN_TIME=1.4;
+const RETURN_TIME=1.4,CRASH_INERTIA=.009;
 let circuit,corners,bends,BRIDGE,WORLD_X,WORLD_Y,LAP,rails,walls;
 const lanes=new Map();
-const motor=withParams({freeSpeed:5.6,spinUpAcceleration:10}),TOP=terminalSpeed(1,motor);
+// More power on straights. Keep lift-off braking responsive at the higher
+// free speed and release the guide at about 31 degrees of drift.
+const motor=withParams({freeSpeed:7.8,spinUpAcceleration:14,brakeAcceleration:18,maxSlipAngle:.54}),TOP=terminalSpeed(1,motor);
 const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const heading=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);
 function setCircuit(track){
@@ -861,7 +863,7 @@ function crashStep(o,dt){
  o.x+=dt*o.vx;o.y+=dt*o.vy;o.a+=dt*o.w;o.travel+=v*dt;
  // Two rounded ends approximate the enlarged tabletop sprite. An off-centre
  // impulse rotates the body; the normal component rebounds, the rest slides.
- const radius=.076,arm=.084,inertia=.009;
+ const radius=.076,arm=.084,inertia=CRASH_INERTIA;
  for(const end of [-arm,arm]){
   const rx=end*Math.cos(o.a),ry=end*Math.sin(o.a);
   for(const wall of walls){
@@ -1222,22 +1224,21 @@ function instruments(){
  },Math.min(sxM,syM)*1.47)
 }
 function throttlePad(p){
- const col=p.col,ink='#0b1323',gas=throttle(p.i),end=throttleTravel/2,y=end-gas*throttleTravel;
- rect(-115,-62,230,124,24,'#090f1ef7',col,3);
- // The two outer strips remain visible even when the finger covers the grip.
- for(const side of [-1,1]){
-  const x=side*101;
-  line(x,end,x,-end,col+'36',7);
-  if(gas>0)line(x,end,x,y,col,7)
+ const col=p.col,ink='#0b1323',gas=throttle(p.i),end=throttleTravel/2,x=gas*throttleTravel-end;
+ rect(-288,-53,576,106,24,'#090f1ef7',col,3);
+ dot(-252,0,22,col);txt(p.i+1,-252,1,28,ink,950);
+ txt(Math.min(p.laps,1+Math.floor(p.distance/LAP))+'/'+p.laps,250,0,25,col,900,'Arial',58);
+ rect(-end-26,-36,throttleTravel+52,72,15,'#020610','#43506a',2);
+ if(gas>0)rect(-end-19,-29,x+end+19,58,10,col+'62');
+ for(let j=0;j<=20;j++){
+  const t=-end+j*throttleTravel/20,h=j%5?6:16;
+  line(t,-h,t,h,t<x?col:'#697386',j%5?2:3)
  }
- dot(-66,0,21,col);txt(p.i+1,-66,1,27,ink,950);
- txt(Math.min(p.laps,1+Math.floor(p.distance/LAP))+'/'+p.laps,66,0,24,col,900,'Arial',52);
- rect(-30,-55,60,110,15,'#020610','#43506a',2);
- for(let j=0;j<5;j++)line(-12,end-j*throttleTravel/4,12,end-j*throttleTravel/4,'#697386',3);
- if(gas>0)rect(-24,y,48,end-y+7,7,col+'75');
- rect(-33,y-15,66,30,10,col,'#030818',2);
- for(const d of [-4,4])poly([[-11,y+d+3],[0,y+d-3],[11,y+d+3]],null,ink,3.5,false);
- zone(0,0,246,142,e=>grabThrottle(p,e))
+ line(-end,-44,end,-44,col+'36',5);
+ if(gas>0)line(-end,-44,x,-44,col,5);
+ rect(x-24,-36,48,72,12,col,'#030818',2);
+ for(const d of [-5,5])poly([[x+d-4,-13],[x+d+4,0],[x+d-4,13]],null,ink,4,false);
+ zone(0,0,throttleTravel+60,124,e=>grabThrottle(p,e))
 }
 const G={
  title:'FROST RALLY',accent:'#ff624f',solo:true,maxPlayers:4,inlineTitle:true,
@@ -1271,7 +1272,8 @@ const G={
  },
  lights(){
   const go=phase==='play',n=go?0:Math.ceil(count),col=go?'#70ff9b':'#ff5349';
-  local(W/2-282,72,0,()=>{
+  const scale=Math.min(1,(W/2-403)/272);
+  local(W/2-312-136*scale,72,0,()=>{
    rect(-136,-49,272,98,26,'#0a1020','#bd8e83',2);
    txt(go?'LOS':n,-82,3,go?37:76,go?col:'#fff',950);
    for(let j=0;j<3;j++){
@@ -1281,7 +1283,7 @@ const G={
     dot(x,0,19,on?col:'#282432');off();
     if(on)dot(x-5,-6,5,'#fff9')
    }
-  })
+  },scale)
  },
  place(p){return 1+P.filter(q=>q.finishAt<p.finishAt-1e-6).length},
  standings(){

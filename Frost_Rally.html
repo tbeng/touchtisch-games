@@ -127,7 +127,25 @@ function finish(winners,subtitle=''){
 }
 function pause(){if(phase==='play'||phase==='count'){previous=phase;phase='pause';held.clear()}}
 function resume(){phase=previous;held.clear();awake();acc=0;last=0}
-function pressed(i,k){for(const p of held.values())if(p.i===i&&p.k===k)return true;return false}
+function throttle(i){for(const input of held.values())if(input.i===i)return input.gas;return 0}
+// Project motion onto the inward axis of the player's edge. Measure in
+// table units, independently of pixel density and canvas render scale.
+const throttleTravel=84,neutralTravel=3;
+function grabThrottle(p,e){
+ if(phase!=='play'&&phase!=='count')return;
+ for(const input of held.values())if(input.i===p.i)return;
+ const a=seats[p.i].a,scale=H/innerHeight;
+ const dx=sin(a)*scale,dy=-cos(a)*scale;
+ held.set(e.pointerId,{i:p.i,dx,dy,origin:e.clientX*dx+e.clientY*dy,gas:0})
+}
+function slideThrottle(e){
+ const input=held.get(e.pointerId);
+ if(!input)return;
+ const pos=e.clientX*input.dx+e.clientY*input.dy;
+ // Sliding beyond either stop must not add dead travel on the way back.
+ input.origin=clamp(input.origin,pos-throttleTravel-neutralTravel,pos);
+ input.gas=clamp((pos-input.origin-neutralTravel)/throttleTravel,0,1)
+}
 function zone(x,y,w,h,fn,r=0){
  const m=c.getTransform().inverse();zones.push({x,y,w,h,m,fn,r})
 }
@@ -137,14 +155,6 @@ function hit(x,y,e){
   const z=zones[j],m=z.m,X=m.a*x+m.c*y+m.e,Y=m.b*x+m.d*y+m.f;
   if(z.r?hyp(X-z.x,Y-z.y)<=z.r:Math.abs(X-z.x)<=z.w/2&&Math.abs(Y-z.y)<=z.h/2){z.fn(e);render();return}
  }
-}
-function control(p,k,x,y,w,h,draw,enabled=true){
- const down=pressed(p.i,k);
- local(x,y,0,()=>draw(down));
- if(enabled)zone(x,y,w,h,e=>{
-  if(phase!=='play'&&phase!=='count')return;
-  held.set(e.pointerId,{i:p.i,k});if(phase==='play')G.press?.(p,k)
- })
 }
 function pad(x,y,w,h,col,on=false){
  rect(x-w/2,y-h/2+4,w,h,19,'#020613');
@@ -239,6 +249,7 @@ function boot(){
   try{canvas.setPointerCapture(e.pointerId)}catch{}
   const r=canvas.getBoundingClientRect();hit((e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height,e)
  };
+ canvas.onpointermove=slideThrottle;
  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{
   held.delete(e.pointerId);
   if(first&&type==='pointerup'&&roster.length&&!document.fullscreenElement)full()
@@ -887,8 +898,10 @@ function drive(p,gas,dt){
   if(o.age>=RETURN_TIME)alignCar(p);
   return
  }
- // The button applies voltage with a short rise time. Release shorts the motor.
- p.volts=gas?1-(1-p.volts)*Math.exp(-dt/.05):0;
+ // Keep the motor's short rise time. Easing off takes effect immediately,
+ // including the original short-circuit brake at zero throttle.
+ const target=Math.max(0,Math.min(1,gas));
+ p.volts=target>p.volts?target-(target-p.volts)*Math.exp(-dt/.05):target;
  const prev=p.distance,from=lanePose(prev,p.offset);
  const next=stepLongitudinal(p,p.volts,dt,motor,scrubDeceleration(p.speed,p.rearSlip,motor));
  const q=lanePose(next.distance,p.offset),turn=angleDelta(q.a,from.a);
@@ -1208,13 +1221,23 @@ function instruments(){
   txt(i===0?seconds(time)+' s':lobby?bends.length+' KURVEN':Number.isFinite(best)?'SEKUNDEN':'–',0,.236,.087,'#ffc4b1',800,'Arial',.65)
  },Math.min(sxM,syM)*1.47)
 }
-// Recessed controls sit in the infield at the four edges. The full touch
-// target includes a small margin so a thumb can stay on the same button.
-function pedal(x,w,col,on){
- const h=76,y=on?3:0;
- rect(x-w/2-4,-h/2-4,w+8,h+14,25,'#120e1bd9');
- rect(x-w/2,-h/2+y,w,h,21,on?col:grad(0,-38,0,38,'#303443','#101422'),col,3);
- line(x-w/2+19,-33+y,x+w/2-19,-33+y,'#ffffff4a',1.6)
+function throttlePad(p){
+ const col=p.col,ink='#0b1323',gas=throttle(p.i),end=throttleTravel/2,y=end-gas*throttleTravel;
+ rect(-115,-62,230,124,24,'#090f1ef7',col,3);
+ // The two outer strips remain visible even when the finger covers the grip.
+ for(const side of [-1,1]){
+  const x=side*101;
+  line(x,end,x,-end,col+'36',7);
+  if(gas>0)line(x,end,x,y,col,7)
+ }
+ dot(-66,0,21,col);txt(p.i+1,-66,1,27,ink,950);
+ txt(Math.min(p.laps,1+Math.floor(p.distance/LAP))+'/'+p.laps,66,0,24,col,900,'Arial',52);
+ rect(-30,-55,60,110,15,'#020610','#43506a',2);
+ for(let j=0;j<5;j++)line(-12,end-j*throttleTravel/4,12,end-j*throttleTravel/4,'#697386',3);
+ if(gas>0)rect(-24,y,48,end-y+7,7,col+'75');
+ rect(-33,y-15,66,30,10,col,'#030818',2);
+ for(const d of [-4,4])poly([[-11,y+d+3],[0,y+d-3],[11,y+d+3]],null,ink,3.5,false);
+ zone(0,0,246,142,e=>grabThrottle(p,e))
 }
 const G={
  title:'FROST RALLY',accent:'#ff624f',solo:true,maxPlayers:4,inlineTitle:true,
@@ -1281,26 +1304,18 @@ const G={
  },
  controls(p){
   if(Number.isFinite(p.finishAt)){
-   pedal(0,222,p.col,false);
+   rect(-111,-38,222,76,21,'#101422',p.col,3);
    txt(G.place(p)+'. PLATZ',0,-13,29,p.col,950);
    txt(seconds(p.finishAt)+' s',0,17,23);
    return
   }
-  control(p,0,0,0,234,107,on=>{
-   if(p.i<2&&W<1550)c.scale(.88,.88);
-   pedal(0,208,p.col,on);
-   const fg=on?'#0d1321':p.col,y=on?4:1;
-   dot(-68,y,21,on?'#0d1321':p.col);
-   txt(p.i+1,-68,y+1,27,on?p.col:'#101423',950);
-   txt('GAS',-2,y,32,fg,950);
-   txt(Math.min(p.laps,1+Math.floor(p.distance/LAP))+'/'+p.laps,69,y,23,fg,800,'Arial',54)
-  })
+  local(0,p.i<2?-14:0,0,()=>throttlePad(p))
  },
  update(dt){
   for(let n=0;n<4;n++){
    for(const p of P){
     if(Number.isFinite(p.finishAt))continue;
-    drive(p,pressed(p.i,0),dt/4);
+    drive(p,throttle(p.i),dt/4);
     if(Number.isFinite(p.finishAt)){
      for(const [id,input] of held)if(input.i===p.i)held.delete(id)
     }

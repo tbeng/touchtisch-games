@@ -14,16 +14,15 @@ button{border:0;cursor:pointer;color:white;font:900 1em Arial,sans-serif}
 button:focus-visible{outline:3px solid white;outline-offset:4px}
 .tool{position:fixed;display:grid;place-items:center;transform:translate(-50%,-50%);top:92%;width:min(7.8vh,5.3vw);aspect-ratio:1;border:1px solid #52607a;border-radius:50%;background:#14203a}
 .tool svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-#home{left:calc(50% - min(18.5vh,14vw))}
-#pause{left:calc(50% + min(18.5vh,14vw))}
-.tracks[hidden]~#home{left:calc(50% - 36vh)}
-.tracks[hidden]~#pause{left:calc(50% + 36vh)}
+#home{left:calc(100% - 6vh)}
+#pause{left:calc(50% + 30.3vh)}
+.tracks[hidden]~#home{left:calc(50% - 30.3vh)}
 .laps,.tracks{position:fixed;top:92.7%;transform:translate(-50%,-50%);display:grid;gap:.5vh;padding:.75vh;border:1px solid #b58178;border-radius:2vh;background:#101422fa;box-shadow:0 .5vh 0 #180d17ab;color:#ffdfc1;text-align:center;font:800 min(1.8vh,1.4vw) Arial,sans-serif;letter-spacing:.15em}
 .laps{left:75%;width:min(30vh,22vw);grid-template-columns:repeat(3,1fr)}
-.tracks{left:25%;width:min(39vh,25vw);height:10.7vh;grid-template-columns:23% 1fr 23%;align-items:stretch}
+.tracks{left:30%;width:min(39vh,22vw);height:10.7vh;grid-template-columns:23% 1fr 23%;align-items:stretch}
 .north{top:7.3%;transform:translate(-50%,-50%) rotate(180deg)}
 .laps.north{left:25%}
-.tracks.north{left:75%}
+.tracks.north{left:70%}
 .tracks button{border-radius:1.2vh;background:#303443;display:grid;place-items:center;padding:0}
 .tracks button:active{background:#72503a}
 .tracks button::after{content:"";width:1.7vh;height:1.7vh;border:solid #ffcc60;border-width:.45vh .45vh 0 0;transform:translateX(20%) rotate(-135deg)}
@@ -36,15 +35,13 @@ button:focus-visible{outline:3px solid white;outline-offset:4px}
 .laps button[aria-pressed=true]{color:#191525;background:#ffcc60;box-shadow:inset 0 0 0 2px #fff0c6}
 button[aria-label="Hauptmenü"]{border-radius:50%;background:#14203a;color:white;border:2px solid #a7bfda}
 button[aria-label="Hauptmenü"] svg{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
-.games{position:absolute;z-index:4;bottom:3.4vh;left:1.4vh;display:grid;place-items:center;width:7.8vh;height:7.8vh;border:2px solid #a7bfda;border-radius:50%;background:#14203a;color:white;font-size:0;text-decoration:none}
-.games+.games{inset:3.4vh 1.4vh auto auto;transform:rotate(180deg)}
-.games svg{width:3.6vh;height:3.6vh;fill:currentColor}
+.games{position:absolute;z-index:4;bottom:2vmin;left:2vmin;display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:2.85em;padding:0 .85em;border:2px solid #a7bfda;border-radius:2em;background:#14203a;color:white;text-decoration:none;white-space:nowrap;font:700 clamp(15px,2.55vmin,64px)/1 Arial,sans-serif;box-shadow:0 .15em .35em #0005;pointer-events:auto}
+.games+.games{inset:2vmin 2vmin auto auto;transform:rotate(180deg)}
+.games svg{width:1.22em;height:1.22em;fill:currentColor;stroke:none}
 .games:focus-visible{outline:3px solid white;outline-offset:3px}
 .games:active{background:#315278}
-@media(max-aspect-ratio: 17/10){
- .tracks{width:23vw}
- .tracks.south{left:21%}
- .tracks.north{left:79%}
+@media(max-aspect-ratio: 3/2) and (max-height: 590px){
+ .games{font-size:2.55vmin}
 }
 </style>
 </head>
@@ -131,7 +128,7 @@ function pause(){if(phase==='play'||phase==='count'){previous=phase;phase='pause
 function resume(){phase=previous;held.clear();awake();acc=0;last=0}
 function throttle(i){for(const input of held.values())if(input.i===i)return input.gas;return 0}
 // The entire rail is usable on every touch. Right is local to the player.
-const throttleTravel=380;
+const throttleTravel=266;
 function grabThrottle(p,e){
  if(phase!=='play'&&phase!=='count')return;
  for(const input of held.values())if(input.i===p.i)return;
@@ -1225,9 +1222,9 @@ function instruments(){
 }
 function throttlePad(p){
  const col=p.col,ink='#0b1323',gas=throttle(p.i),end=throttleTravel/2,x=gas*throttleTravel-end;
- rect(-288,-53,576,106,24,'#090f1ef7',col,3);
- dot(-252,0,22,col);txt(p.i+1,-252,1,28,ink,950);
- txt(Math.min(p.laps,1+Math.floor(p.distance/LAP))+'/'+p.laps,250,0,25,col,900,'Arial',58);
+ rect(-end-98,-53,throttleTravel+196,106,24,'#090f1ef7',col,3);
+ dot(-end-62,0,22,col);txt(p.i+1,-end-62,1,28,ink,950);
+ txt(Math.min(p.laps,1+Math.floor(p.distance/LAP))+'/'+p.laps,end+60,0,25,col,900,'Arial',58);
  rect(-end-26,-36,throttleTravel+52,72,15,'#020610','#43506a',2);
  if(gas>0)rect(-end-19,-29,x+end+19,58,10,col+'62');
  for(let j=0;j<=20;j++){
@@ -1272,8 +1269,8 @@ const G={
  },
  lights(){
   const go=phase==='play',n=go?0:Math.ceil(count),col=go?'#70ff9b':'#ff5349';
-  const scale=Math.min(1,(W/2-403)/272);
-  local(W/2-312-136*scale,72,0,()=>{
+  const edge=W/2-throttleTravel/2-122,scale=Math.min(1,(edge-91)/272);
+  local(edge-136*scale,72,0,()=>{
    rect(-136,-49,272,98,26,'#0a1020','#bd8e83',2);
    txt(go?'LOS':n,-82,3,go?37:76,go?col:'#fff',950);
    for(let j=0;j<3;j++){

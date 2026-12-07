@@ -30,8 +30,8 @@ svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .go{background:var(--c);color:#061020}
 .leave{min-width:var(--size);padding:0;color:white}
 .small{font-size:.74em;font-weight:600}
-.pad{width:clamp(118px,19vw,35vh);height:max(46px,9.3vh);min-height:0;border:2px dashed color-mix(in srgb,var(--c) 42%,transparent);border-radius:1.5vmin;background:transparent;box-shadow:none;cursor:grab;padding:0}
-.pad:active{cursor:grabbing}
+.pad{width:max(150px,min(36vw,48vh));height:max(46px,10.5vh);min-height:0;border:2px dashed color-mix(in srgb,var(--c) 42%,transparent);border-radius:1.5vmin;background:transparent;box-shadow:none;padding:0}
+.pad::after{content:"";position:absolute;inset:0 auto 0 50%;transform:translateX(-50%);border-left:inherit;pointer-events:none}
 .corner{gap:.42em}
 .playing .corner button{background:#070c154d;border-color:#98acd14d;color:#c4d6f0b3}
 .playing .corner{z-index:1}
@@ -52,7 +52,7 @@ svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .menuTitle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) skew(-9deg);text-align:center;line-height:.93;pointer-events:none;white-space:nowrap;font-family:Arial,sans-serif;font-weight:1000;text-transform:uppercase;letter-spacing:-.065em;font-size:calc(11 * var(--u));text-shadow:0 .05em 0 #122744,0 0 .36em #17bcff45}
 .menuTitle span{display:block;color:#7aefff;letter-spacing:.26em;font-size:.32em;margin:0 0 .24em .26em}
 .menuTitle strong{font-weight:1000;background:linear-gradient(#fff 12%,#c7edff 51%,#72dfff 53%,#d7fcff 92%);background-clip:text;color:transparent;text-shadow:none}
-@media(max-aspect-ratio:1/1){:root{--u:1vw}.panel{width:76vw}.pad{width:26vw;height:8vw}.menuTitle{font-size:9vw}}
+@media(max-aspect-ratio:1/1){:root{--u:1vw}.panel{width:76vw}.pad{width:46vw;height:max(44px,9vw)}.menuTitle{font-size:9vw}}
 </style>
 </head>
 <body>
@@ -71,7 +71,7 @@ const seats=[
 const modes=[
  ['Klassisch','Weiche den Linien und dem Rand aus. Durch die Lücken kannst du hindurchfahren.'],
  ['Arcade','Sammle die violetten Zeichen ein. Blitz gibt Tempo, Raute macht dich schmal, Geist lässt dich durch Spuren fahren und Ring löscht alle Spuren.'],
- ['90°-Kurven','Jeder Wisch macht genau eine Ecke. Für die nächste Ecke zum Ausgangspunkt zurückkehren, die Richtung wechseln oder neu ansetzen.'],
+ ['90°-Kurven','Sobald nur eine Hälfte gedrückt ist, biegst du einmal um 90° ab. Für die nächste Ecke die Hand wieder auflegen und erneut anheben.'],
  ['Flüchtige Spuren','Jede Spur verschwindet nach sechs Sekunden von hinten. So öffnen sich laufend neue Wege.'],
  ['Battle Royale','Nach acht Sekunden rückt der Rand nach innen. Die roten Linien begrenzen das sichere Feld.'],
  ['2 gegen 2','Gegenüberliegende Plätze bilden ein Team. Du darfst durch deinen Partner und seine Spur fahren. Die eigene Spur bleibt gefährlich. Das letzte Team bekommt einen Punkt.'],
@@ -370,7 +370,7 @@ function rules(){
  forBoth((top,a)=>{
    const panel=place('panel rules',50,top?29:71,a);
    el('h1','',panel,modes[mode][0]);
-   el('p','',panel,'Im gestrichelten Feld aufsetzen und seitlich ziehen. '+(mode===2?'':'Halten lenkt, Loslassen fährt geradeaus. ')+'Der helle Kern des Gleiters zählt bei Berührung.');
+   el('p','',panel,'Lege je einen Finger auf jede Hälfte. Beide oder keine gedrückt bedeutet geradeaus. Bleibt nur links gedrückt, lenkst du nach links. Rechts genauso. Bei Treffern zählt der helle Kern.');
    el('p','',panel,modes[mode][1]);
    el('p','',panel,mode===5?'Vier Plätze. Wer zuerst fünf Runden gewinnt, gewinnt die Partie.':'Ein Punkt pro überlebtem Gegner. Ziel sind 5, 10 oder 15 Punkte bei 2, 3 oder 4 Spielern. Bei Gleichstand geht es weiter.');
    el('p','',panel,mode===4?'Die roten Linien sind für alle tödlich.':'Ab 55 Sekunden rückt der Rand nach innen.');
@@ -417,30 +417,67 @@ function summary(){
    action(box,'go',icon('play')+label,label,()=>{if(phase==='pause')pause();else if(final)start();else{newRound(game);begin()}});
  }
 }
+const pendingCorners=new Map();
+function cancelCorner(p){
+ const pending=pendingCorners.get(p);
+ if(pending){clearTimeout(pending.timer);pendingCorners.delete(p)}
+ return pending;
+}
 function drop(){
+ for(const p of pendingCorners.keys())cancelCorner(p);
  contacts.clear();held.clear();
  if(game)for(const p of game.players){p.dir=0;p.queued=0}
+}
+function readHands(p,released=false,cancelled=false){
+ const [l,r]=keys[p.id];
+ let left=held.has(l),right=held.has(r);
+ for(const t of contacts.values())if(t.p===p){
+   if(t.side<0)left=true;
+   if(t.side>0)right=true;
+ }
+ const d=Number(right)-Number(left);
+ if(game.mode!==2){steer(game,p,d);return}
+ // During the countdown players can settle both hands without spending a turn.
+ if(phase==='count'){p.dir=d;return}
+ const previous=pendingCorners.get(p);
+ if(previous?.d===d)return;
+ cancelCorner(p);
+ if(!d){
+   // Honour a short tap, but never turn between the two releases of a paired lift.
+   if(previous&&!previous.fromLift&&released&&!cancelled&&!left&&!right)steer(game,p,previous.d);
+   steer(game,p,0);return;
+ }
+ if(d===p.dir)return;
+ // Only discrete corners need a short window to group nearly simultaneous contacts.
+ const pending={d,fromLift:released,timer:setTimeout(()=>{
+   if(pendingCorners.get(p)!==pending)return;
+   sync();if(pendingCorners.get(p)!==pending)return;
+   pendingCorners.delete(p);steer(game,p,d);
+ },32)};
+ pendingCorners.set(p,pending);
 }
 function padFor(p){
  const id=p.id,s=seats[id],box=seatAt('station',id,.065);
  const pad=el('button','pad',box);pad.style.position='relative';pad.style.transform='none';
- pad.setAttribute('aria-label',s.name+' lenken');pads.set(id,pad);
+ pad.setAttribute('aria-label',s.name+' lenken. Linke und rechte Hälfte zusammen für geradeaus.');pads.set(id,pad);
+ const axis=e=>e.clientX*s.ux+e.clientY*s.uy;
+ const sideAt=(e,mid)=>{const x=axis(e)-mid;return x < -1 ? -1 : x > 1 ? 1 : 0};
  pad.addEventListener('pointerdown',e=>{
-   if(e.button!==0||!p.alive||[...contacts.values()].some(t=>t.p===p))return;
+   if(e.button!==0||!p.alive)return;
    e.preventDefault();sync();if(!pad.isConnected||!p.alive)return;
    pad.setPointerCapture(e.pointerId);
-   contacts.set(e.pointerId,{p,x:e.clientX,y:e.clientY,d:0,threshold:clamp(Math.min(innerWidth,innerHeight)*.012,5,20)});
-   steer(game,p,0);
+   const b=pad.getBoundingClientRect(),mid=(b.left+b.width/2)*s.ux+(b.top+b.height/2)*s.uy;
+   contacts.set(e.pointerId,{p,mid,side:sideAt(e,mid)});
+   readHands(p);
  });
  pad.addEventListener('pointermove',e=>{
-   const t=contacts.get(e.pointerId);if(!t)return;
-   const delta=(e.clientX-t.x)*s.ux+(e.clientY-t.y)*s.uy;
-   const next=delta>=t.threshold?1:delta<=-t.threshold?-1:delta*t.d>t.threshold*.47?t.d:0;
-   if(next!==t.d){sync();if(contacts.has(e.pointerId)){t.d=next;steer(game,p,next)}}
+   const t=contacts.get(e.pointerId);if(t?.p!==p)return;
+   const side=sideAt(e,t.mid);
+   if(side!==t.side){sync();if(contacts.get(e.pointerId)===t){t.side=side;readHands(p)}}
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,e=>{
-   if(!contacts.has(e.pointerId))return;sync();contacts.delete(e.pointerId);
-   if(game&&game.players.includes(p))steer(game,p,0);
+   if(contacts.get(e.pointerId)?.p!==p)return;sync();
+   if(contacts.delete(e.pointerId))readHands(p,true,type!=='pointerup');
  });
 }
 function show(){
@@ -487,6 +524,9 @@ function sync(){
  }
  if(phase==='count'){
    count-=dt;if(count>0)return;dt=-count;count=0;phase='play';
+   if(game.mode===2)for(const p of game.players)if(!p.bot&&p.dir){
+     const d=p.dir;p.dir=0;steer(game,p,d);
+   }
  }
  if(phase!=='play')return;
  carry+=dt;
@@ -503,9 +543,9 @@ for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
  if(type==='keydown'&&(e.code==='Escape'||e.code==='KeyP')){if(phase==='rules')menu();else pause();return}
  if(!game||!['count','play'].includes(phase))return;
  const p=game.players.find(q=>!q.bot&&keys[q.id].includes(e.code));if(!p)return;
- e.preventDefault();sync();if(phase==='end')return;
+ e.preventDefault();sync();if(!['count','play'].includes(phase))return;
  if(type==='keydown')held.set(e.code,true);else held.delete(e.code);
- const [l,r]=keys[p.id];steer(game,p,Number(held.has(r))-Number(held.has(l)));
+ readHands(p,type==='keyup');
 });
 document.addEventListener('contextmenu',e=>e.preventDefault());
 function suspend(){drop();if(phase==='play'||phase==='count')pause()}

@@ -15,8 +15,8 @@ button:focus-visible{outline:3px solid white;outline-offset:4px}
 .tool{position:fixed;display:grid;place-items:center;transform:translate(-50%,-50%);top:92%;width:min(7.8vh,5.3vw);aspect-ratio:1;border:1px solid #52607a;border-radius:50%;background:#14203a}
 .tool svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #home{left:calc(100% - 6vh)}
-#pause{left:calc(50% + 30.3vh)}
-.tracks[hidden]~#home{left:calc(50% - 30.3vh)}
+#pause{left:calc(50% + 23.65vh)}
+.tracks[hidden]~#home{left:calc(50% - 23.65vh)}
 .laps,.tracks{position:fixed;top:92.7%;transform:translate(-50%,-50%);display:grid;gap:.5vh;padding:.75vh;border:1px solid #b58178;border-radius:2vh;background:#101422fa;box-shadow:0 .5vh 0 #180d17ab;color:#ffdfc1;text-align:center;font:800 min(1.8vh,1.4vw) Arial,sans-serif;letter-spacing:.15em}
 .laps{left:75%;width:min(30vh,22vw);grid-template-columns:repeat(3,1fr)}
 .tracks{left:30%;width:min(39vh,22vw);height:10.7vh;grid-template-columns:23% 1fr 23%;align-items:stretch}
@@ -128,7 +128,7 @@ function pause(){if(phase==='play'||phase==='count'){previous=phase;phase='pause
 function resume(){phase=previous;held.clear();awake();acc=0;last=0}
 function throttle(i){for(const input of held.values())if(input.i===i)return input.gas;return 0}
 // The entire rail is usable on every touch. Right is local to the player.
-const throttleTravel=266;
+const throttleTravel=133;
 function grabThrottle(p,e){
  if(phase!=='play'&&phase!=='count')return;
  for(const input of held.values())if(input.i===p.i)return;
@@ -927,6 +927,12 @@ let terrain,deck,sxM,syM,scaleM,halfRoad,laneCount,preview=[],round=0;
 let raceLaps=3;
 const lapPickers=[...document.querySelectorAll('.laps')];
 const trackPickers=[...document.querySelectorAll('.tracks')],pickers=[...lapPickers,...trackPickers];
+// Home opens the lobby on pointerdown. Its follow-up click can land on a
+// newly visible picker. Require a fresh press there, or a keyboard click.
+function bindPicker(button,choose){
+ button.onpointerdown=e=>{if(e.button===0){e.preventDefault();choose()}};
+ button.onclick=e=>{if(!e.detail)choose()}
+}
 function selectTrack(delta){
  if(phase!=='lobby')return;
  if(delta){
@@ -941,8 +947,8 @@ function selectTrack(delta){
 }
 for(const group of trackPickers){
  group.innerHTML='<button aria-label="Vorherige Strecke"></button><div aria-live="polite"><small></small><strong></strong></div><button aria-label="Nächste Strecke"></button>';
- group.firstElementChild.onclick=()=>selectTrack(-1);
- group.lastElementChild.onclick=()=>selectTrack(1);
+ bindPicker(group.firstElementChild,()=>selectTrack(-1));
+ bindPicker(group.lastElementChild,()=>selectTrack(1));
 }
 selectTrack(0);
 function selectLaps(n){
@@ -955,7 +961,7 @@ function selectLaps(n){
 for(const group of lapPickers)for(const n of [3,5,10]){
  const b=document.createElement('button');
  b.value=n;b.textContent=n;b.setAttribute('aria-label',n+' Runden');
- b.onclick=()=>selectLaps(n);group.append(b);
+ bindPicker(b,()=>selectLaps(n));group.append(b);
 }
 selectLaps(raceLaps);
 const px=x=>B.cx+x*sxM,py=y=>500+y*syM;
@@ -1227,9 +1233,9 @@ function throttlePad(p){
  txt(Math.min(p.laps,1+Math.floor(p.distance/LAP))+'/'+p.laps,end+60,0,25,col,900,'Arial',58);
  rect(-end-26,-36,throttleTravel+52,72,15,'#020610','#43506a',2);
  if(gas>0)rect(-end-19,-29,x+end+19,58,10,col+'62');
- for(let j=0;j<=20;j++){
-  const t=-end+j*throttleTravel/20,h=j%5?6:16;
-  line(t,-h,t,h,t<x?col:'#697386',j%5?2:3)
+ for(let j=0;j<=12;j++){
+  const t=-end+j*throttleTravel/12,h=j%3?6:16;
+  line(t,-h,t,h,t<x?col:'#697386',j%3?2:3)
  }
  line(-end,-44,end,-44,col+'36',5);
  if(gas>0)line(-end,-44,x,-44,col,5);

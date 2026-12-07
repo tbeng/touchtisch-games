@@ -135,7 +135,14 @@ function outside(g,x,y,r,inset=g.inset){
 }
 function gapLength(g,i){
  // All players draw the same sequence of lengths, offset at the start of the round.
- if(!g.gaps[i]){const random=rng(g.gapSeed^Math.imul(i+1,0x9e3779b1));g.gaps[i]=[24+random()*4,245+random()*95]}
+ if(!g.gaps[i]){
+   const random=rng(g.gapSeed^Math.imul(i+1,0x9e3779b1));
+   const gap=24+random()*4,trail=245+random()*95;
+   // Widen the usable crossing by half after accounting for round caps and the glider core.
+   // Take that distance from the following trail so the next gap starts at the same place.
+   const extra=(gap-WIDTH-2*CORE)*.5;
+   g.gaps[i]=[gap+extra,trail-extra];
+ }
  return g.gaps[i];
 }
 function erase(g){g.grid.clear();g.runs=[];g.revision++;for(const p of g.players)p.run=null}

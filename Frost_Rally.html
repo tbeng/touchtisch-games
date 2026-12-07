@@ -15,8 +15,8 @@ button:focus-visible{outline:3px solid white;outline-offset:4px}
 .tool{position:fixed;display:grid;place-items:center;transform:translate(-50%,-50%);top:92%;width:min(7.8vh,5.3vw);aspect-ratio:1;border:1px solid #52607a;border-radius:50%;background:#14203a}
 .tool svg{width:54%;height:54%;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #home{left:calc(100% - 6vh)}
-#pause{left:calc(50% + 23.65vh)}
-.tracks[hidden]~#home{left:calc(50% - 23.65vh)}
+#pause{left:calc(50% + 18vh)}
+.tracks[hidden]~#home{left:calc(50% - 18vh)}
 .laps,.tracks{position:fixed;top:92.7%;transform:translate(-50%,-50%);display:grid;gap:.5vh;padding:.75vh;border:1px solid #b58178;border-radius:2vh;background:#101422fa;box-shadow:0 .5vh 0 #180d17ab;color:#ffdfc1;text-align:center;font:800 min(1.8vh,1.4vw) Arial,sans-serif;letter-spacing:.15em}
 .laps{left:75%;width:min(30vh,22vw);grid-template-columns:repeat(3,1fr)}
 .tracks{left:30%;width:min(39vh,22vw);height:10.7vh;grid-template-columns:23% 1fr 23%;align-items:stretch}
@@ -127,7 +127,7 @@ function finish(winners,subtitle=''){
 function pause(){if(phase==='play'||phase==='count'){previous=phase;phase='pause';held.clear()}}
 function resume(){phase=previous;held.clear();awake();acc=0;last=0}
 function throttle(i){for(const input of held.values())if(input.i===i)return input.gas;return 0}
-// The entire rail is usable on every touch. Right is local to the player.
+// Forward points away from each player's edge, along the seat's negative Y axis.
 const throttleTravel=133;
 function grabThrottle(p,e){
  if(phase!=='play'&&phase!=='count')return;
@@ -139,7 +139,7 @@ function slideThrottle(e){
  const input=held.get(e.pointerId);
  if(!input)return;
  const s=seats[input.i],x=e.clientX*W/innerWidth-s.x,y=e.clientY*H/innerHeight-s.y;
- const level=.5+(x*cos(s.a)+y*sin(s.a))/throttleTravel;
+ const level=.5+(x*sin(s.a)-y*cos(s.a)-s.throttleInset)/throttleTravel;
  // Allow a little finger jitter at the stops, especially for the zero brake.
  input.gas=level<.01?0:level>.99?1:level
 }
@@ -1124,9 +1124,22 @@ function landscape(){
  })
  for(const y of [0,H-135])rect(0,y,W,135,0,grad(0,y,0,y+135,...(y?['#260e2000','#190d1de0']:['#190d1de0','#260e2000'])))
 }
+const padWidth=210,padDepth=throttleTravel+44,padCenter=29+throttleTravel/2;
 function rebuild(n){
  laneCount=n;halfRoad=Math.max(.265,Math.abs(laneOffset(0,n))+.11);
- sxM=(W-244)/(2*WORLD_X);syM=(H-268)/(2*WORLD_Y);scaleM=Math.sqrt(sxM*syM);
+ sxM=(W-244)/(2*WORLD_X);syM=(H-268)/(2*WORLD_Y);
+ // Keep the track large where it can pass beside a controller.
+ const clear=padCenter+padDepth/2+8,margin=.55,path=route(0,false);
+ const minY=(H/2-clear)/WORLD_Y;
+ for(const [x,y] of path){
+  if((Math.abs(y)-margin)*minY<padWidth/2+14)
+   sxM=Math.min(sxM,(W/2-clear)/(Math.abs(x)+margin))
+ }
+ for(const [x,y] of path){
+  if((Math.abs(x)-margin)*sxM<padWidth/2)
+   syM=Math.min(syM,(H/2-clear)/(Math.abs(y)+margin))
+ }
+ scaleM=Math.sqrt(sxM*syM);
  terrain=layer(landscape);
  deck=BRIDGE===null?null:layer(()=>metres(()=>{bridgeArt();if(circuit.bridge===0)finishLine()}),true);
  preview=Array.from({length:n},(_,i)=>{const p=player(i);initCar(p,laneOffset(i,n));p.distance=LAP*[.165,.655,.34,.82][i];return p})
@@ -1227,27 +1240,28 @@ function instruments(){
  },Math.min(sxM,syM)*1.47)
 }
 function throttlePad(p){
- const col=p.col,ink='#0b1323',gas=throttle(p.i),end=throttleTravel/2,x=gas*throttleTravel-end;
- rect(-end-98,-53,throttleTravel+196,106,24,'#090f1ef7',col,3);
- dot(-end-62,0,22,col);txt(p.i+1,-end-62,1,28,ink,950);
- txt(Math.min(p.laps,1+Math.floor(p.distance/LAP))+'/'+p.laps,end+60,0,25,col,900,'Arial',58);
- rect(-end-26,-36,throttleTravel+52,72,15,'#020610','#43506a',2);
- if(gas>0)rect(-end-19,-29,x+end+19,58,10,col+'62');
+ const col=p.col,ink='#0b1323',gas=throttle(p.i),end=throttleTravel/2,y=end-gas*throttleTravel;
+ rect(-padWidth/2,-padDepth/2,padWidth,padDepth,24,'#090f1ef7',col,3);
+ dot(-73,0,22,col);txt(p.i+1,-73,1,28,ink,950);
+ txt(Math.min(p.laps,1+Math.floor(p.distance/LAP))+'/'+p.laps,72,0,25,col,900,'Arial',54);
+ rect(-36,-end-16,72,throttleTravel+32,14,'#020610','#43506a',2);
+ if(gas>0)rect(-29,y,58,end-y+10,9,col+'62');
  for(let j=0;j<=12;j++){
-  const t=-end+j*throttleTravel/12,h=j%3?6:16;
-  line(t,-h,t,h,t<x?col:'#697386',j%3?2:3)
+  const t=end-j*throttleTravel/12,w=j%3?6:16;
+  line(-w,t,w,t,t>y?col:'#697386',j%3?2:3)
  }
- line(-end,-44,end,-44,col+'36',5);
- if(gas>0)line(-end,-44,x,-44,col,5);
- rect(x-24,-36,48,72,12,col,'#030818',2);
- for(const d of [-5,5])poly([[x+d-4,-13],[x+d+4,0],[x+d-4,13]],null,ink,4,false);
- zone(0,0,throttleTravel+60,124,e=>grabThrottle(p,e))
+ line(-44,end,-44,-end,col+'36',5);
+ if(gas>0)line(-44,end,-44,y,col,5);
+ rect(-36,y-16,72,32,11,col,'#030818',2);
+ for(const d of [-4,4])poly([[-12,y+d+3],[0,y+d-3],[12,y+d+3]],null,ink,4,false);
+ zone(0,0,96,padDepth+12,e=>grabThrottle(p,e))
 }
 const G={
  title:'FROST RALLY',accent:'#ff624f',solo:true,maxPlayers:4,inlineTitle:true,
  layout(){
   seats[0].x=59;seats[1].x=W-59;
   seats[0].y=514;
+  for(const s of seats)s.throttleInset=padCenter-Math.min(s.x,W-s.x,s.y,H-s.y);
   rebuild((phase==='lobby'?roster.length:P.length)||2)
  },
  reset(lobby){
@@ -1275,7 +1289,7 @@ const G={
  },
  lights(){
   const go=phase==='play',n=go?0:Math.ceil(count),col=go?'#70ff9b':'#ff5349';
-  const edge=W/2-throttleTravel/2-122,scale=Math.min(1,(edge-91)/272);
+  const edge=W/2-padWidth/2-24,scale=Math.min(1,(edge-91)/272);
   local(edge-136*scale,72,0,()=>{
    rect(-136,-49,272,98,26,'#0a1020','#bd8e83',2);
    txt(go?'LOS':n,-82,3,go?37:76,go?col:'#fff',950);
@@ -1314,7 +1328,7 @@ const G={
    txt(seconds(p.finishAt)+' s',0,17,23);
    return
   }
-  local(0,p.i<2?-14:0,0,()=>throttlePad(p))
+  local(0,-seats[p.i].throttleInset,0,()=>throttlePad(p))
  },
  update(dt){
   for(let n=0;n<4;n++){

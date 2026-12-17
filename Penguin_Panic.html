@@ -143,15 +143,16 @@ const teams=[
   {name:'Grün',main:'#1edd80',light:'#51fca0',shadow:'#00875c'}
 ];
 const arsenal=[
-  {name:'Rakete',ammo:0},
+  {name:'Raketenwerfer',ammo:Infinity},
   {name:'Granate',ammo:0},
   {name:'Dynamit',ammo:0},
   {name:'Schrotflinte',ammo:0},
   {name:'Luftangriff',ammo:0},
   {name:'Boxhandschuh',ammo:Infinity},
-  {name:'Flammenwerfer',ammo:Infinity}
+  {name:'Flammenwerfer',ammo:0}
 ];
-const FLAME=6, GLOVE=5, SPECIALS=[0,1,2,3,4], DROP_CHANCE=.75;
+const ROCKET=0, GLOVE=5, FLAME=6, DROP_CHANCE=.75;
+const SPECIALS=arsenal.map((_,i)=>i).filter(i=>arsenal[i].ammo===0);
 function randomStream(seed){
   let x=seed>>>0;
   return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296};
@@ -410,7 +411,7 @@ function match(count,h=2183,seed=Math.random()*4294967296){
   const g={count,h,seed,rng:randomStream(seed),water:h-148,ice:new Uint8Array(W*h),revision:0,props:[],
     birds:[],shots:[],crates:[],events:[],clock:0,paused:false,phase:'start',side:-1,turn:0,
     next:Array(count).fill(0),ammo:Array.from({length:count},()=>arsenal.map(a=>a.ammo)),
-    current:null,winner:null,dir:0,weapon:FLAME,wind:0,aim:-.55,charge:null,focus:W/2};
+    current:null,winner:null,dir:0,weapon:ROCKET,wind:0,aim:-.55,charge:null,focus:W/2};
   let positions=landscape(g);
   // Seltene Engstellen nach der Erosion neu würfeln. Keine Figur direkt an
   // eine Wand oder ohne tragfähigen Boden setzen.
@@ -440,10 +441,10 @@ function nextTurn(g){
   const row=g.birds.filter(p=>p.team===g.side);
   let p;
   do{p=row[g.next[g.side]];g.next[g.side]=(g.next[g.side]+1)%3}while(!p.hp);
-  g.current=p;g.phase='play';g.timer=30;g.turn++;g.delay=0;g.weapon=FLAME;
+  g.current=p;g.phase='play';g.timer=30;g.turn++;g.delay=0;g.weapon=ROCKET;
   g.wind=round(8*g.rng()-4)*12;
   p.face=p.x<W/2?1:-1;
-  g.aim=p.face===1?-.08:-PI+.08;
+  g.aim=p.face===1?-.55:-PI+.55;
   g.focus=p.x<W/2 ? .69*W : .31*W;
   if(g.turn===1||g.rng()<DROP_CHANCE)dropCrate(g);
 }
@@ -489,7 +490,7 @@ function moveCrates(g,dt){
       g.crates.splice(i,1);
     }else if(canMove(g)&&abs(p.x-b.x)<=54&&abs(p.y-b.y)<=54&&!iceAt(g,(p.x+b.x)/2,(p.y+b.y)/2)){
       g.ammo[g.side][b.kind]++;
-      if(!g.charge&&!g.aiming&&g.weapon>=GLOVE)choose(g,b.kind);
+      if(!g.charge&&!g.aiming&&arsenal[g.weapon].ammo===Infinity)choose(g,b.kind);
       g.events.push({type:'pickup',x:b.x,y:b.y,kind:b.kind,team:g.side});
       g.crates.splice(i,1);
     }
@@ -509,7 +510,7 @@ function choose(g,i){
   g.charge=null;
   g.weapon=i;
 }
-const usesCharge=g=>g.weapon===0||g.weapon===1||g.weapon===FLAME;
+const usesCharge=g=>g.weapon===ROCKET||g.weapon===1||g.weapon===FLAME;
 function beginCharge(g,id,ms){
   if(!usesCharge(g)||g.charge||g.phase!=='play'||!canMove(g))return;
   g.charge={id,start:ms,power:0};
@@ -835,16 +836,29 @@ function spark(c,x,y,k){
   shape(c,'M-13 0L-5 -3L-9 -13L1 -6L8 -14L6 -3L15 0L6 3L8 13L0 6L-7 12L-5 3Z','#ff8420');
   dot(c,0,0,5,'#fff684');c.restore();
 }
-// Gleiche Motive für Menü, Hand und Geschosse. Grundausrichtung nach rechts.
+function rocket(c){
+  begin(c,0,0,.49);
+  shape(c,'M-22 -8L-35 -19H-42L-38 0L-42 19H-35L-22 8Z','#ff4146',ink,3);
+  shape(c,'M-29 -10Q16 -18 36 0Q16 18 -29 10Z','#e7f2ff',ink,3.5);
+  shape(c,'M9 -12Q25 -11 37 0Q25 12 9 12Z','#ff3846',ink,3);
+  box(c,-25,-12,9,24,1,'#08c7d9',ink,2.5);
+  line(c,14,-7,22,-4,'#ffb082',3);
+  line(c,-7,5,6,5,'#87a5ce',3);
+  c.restore();
+}
+// Gleiche Motive für Menü und Hand. Grundausrichtung nach rechts.
 function weapon(c,x,y,k,kind,angle=0,flip=1){
   begin(c,x,y,k,angle,flip);
-  if(kind===0){
-    shape(c,'M-22 -8L-35 -19H-42L-38 0L-42 19H-35L-22 8Z','#ff4146',ink,3);
-    shape(c,'M-29 -10Q16 -18 36 0Q16 18 -29 10Z','#e7f2ff',ink,3.5);
-    shape(c,'M9 -12Q25 -11 37 0Q25 12 9 12Z','#ff3846',ink,3);
-    box(c,-25,-12,9,24,1,'#08c7d9',ink,2.5);
-    line(c,14,-7,22,-4,'#ffb082',3);
-    line(c,-7,5,6,5,'#87a5ce',3);
+  if(kind===ROCKET){
+    shape(c,'M-20 8L-25 23H-13L-8 9H3V22H14V8Z','#3f5871',ink,4);
+    box(c,-38,-11,53,22,4,'#00bcc0',ink,4);
+    line(c,-31,-6,9,-6,'#a4ffef',3);
+    box(c,-42,-14,9,28,2,'#42758e',ink,3);
+    box(c,-17,-10,23,20,2,'#ffcf24',ink,3);
+    for(let i=0;i<2;i++)line(c,-15+10*i,6,-8+10*i,-5,ink,4);
+    shape(c,'M16 -12Q36 -12 45 0Q35 12 16 12Z','#ff3344',ink,4);
+    line(c,22,-6,32,-4,'#ffb898',3);
+    box(c,10,-16,11,32,3,'#008994',ink,3);
   }else if(kind===1){
     shape(c,'M0 -19Q0 -32 18 -27',null,ink,6);
     box(c,-9,-24,18,12,3,'#8288a2',ink,3);
@@ -1034,23 +1048,43 @@ function sea(c,g,t){
   }
 }
 
-function direction(c,g){
-  const p=g.current;
-  if(g.weapon===4){
-    // Nur die gewählte Spalte markieren. Einschlag und Streuung bleiben unbekannt.
-    begin(c,clamp(g.focus,60,W-60),322,2.1,PI/2);
-  }else{
-    const a=g.weapon===2?(p.face<0?PI:0):g.aim;
-    begin(c,clamp(p.x+cos(a)*99,56,W-56),clamp(p.y-2+sin(a)*99,60,g.h-60),1.82,a);
+function sight(g){
+  // Am Rand den Abstand verkürzen, ohne die angezeigte Schussrichtung zu ändern.
+  if(g.weapon===4)return {x:clamp(g.focus,68,W-68),y:332};
+  const p=g.current,a=g.weapon===2?(p.face<0?PI:0):g.aim;
+  const dx=cos(a),dy=sin(a),y=p.y-2;
+  const edge=min((dx<0?p.x:W-p.x)/abs(dx),(dy<0?y:g.h-y)/abs(dy));
+  const d=min(g.weapon===GLOVE||g.weapon===2?98:185,max(edge-66,edge*.65));
+  return {x:p.x+dx*d,y:y+dy*d,scale:clamp(d/98,.35,1)};
+}
+function crosshair(c,{x,y,scale=1}){
+  begin(c,x,y,scale);
+  dot(c,0,0,36,null,ink,15);
+  dot(c,0,0,36,null,white,7);
+  for(let i=0;i<4;i++){
+    line(c,0,20,0,54,ink,16);
+    line(c,0,20,0,54,'#ffde32',8);
+    c.rotate(PI/2);
   }
-  const chevron='M-17 -25L17 0L-17 25L-17 10L-3 0L-17 -10Z';
-  shape(c,chevron,'#122344',ink,8);
-  shape(c,chevron,null,'#fffada',3);
-  if(g.charge){
-    c.save();c.clip(paths.get(chevron));
-    c.fillStyle=g.charge.power>.87?'#ff6029':'#ffce17';
-    c.fillRect(-18,-28,36*g.charge.power,56);c.restore();
-  }else if(!usesCharge(g))shape(c,chevron,'#ffcf21');
+  dot(c,0,0,8,'#ff4330',ink,5);
+  c.restore();
+}
+function powerBar(c,x,y,power){
+  begin(c,x,y);
+  box(c,-196,-27,392,54,17,ink,ink,9);
+  box(c,-196,-27,392,54,17,'#0e2243',white,5);
+  const ramp=c.createLinearGradient(-184,0,184,0);
+  ramp.addColorStop(0,'#44ed80');ramp.addColorStop(.47,'#d7f63b');
+  ramp.addColorStop(.7,'#ffb61a');ramp.addColorStop(1,'#ff342a');
+  box(c,-184,-16,368,32,8,'#314166');
+  if(power>0){
+    box(c,-184,-16,368*power,32,7,ramp);
+    box(c,-184,-16,368*power,9,4,'#ffffff52');
+  }
+  for(let i=1;i<16;i++){
+    const dx=-184+23*i;
+    line(c,dx,-16,dx,16,ink,i%4?3:6);
+  }
   c.restore();
 }
 function crate(c,b,t){
@@ -1097,12 +1131,14 @@ function drawBird(c,g,p){
 }
 function label(c,g,p,labels){
   const col=teams[p.team],active=p===g.current&&g.phase!=='resolve';
-  if(active&&g.charge)return;
-  const x=clamp(p.x,76,W-76);
-  const overhead=active&&g.weapon!==4&&g.weapon!==2&&sin(g.aim)<-.4;
-  let y=p.y-(overhead?184:92);
-  while(labels.some(q=>abs(q.x-x)<150&&abs(q.y-y)<69))y-=69;
-  y=max(35,y);labels.push({x,y});
+  const charging=active&&g.charge,half=charging?208:76;
+  const x=clamp(p.x,half,W-half);
+  const target=active&&g.phase==='play'?labels[0]:null;
+  const overhead=target&&target.y<p.y-12&&abs(target.x-x)<half+target.half;
+  let y=p.y+(overhead?84:-106);
+  while(labels.some(q=>abs(q.x-x)<q.half+half&&abs(q.y-y)<q.height+35))y-=70;
+  y=max(35,y);labels.push({x,y,half,height:35});
+  if(charging){powerBar(c,x,y,g.charge.power);return}
   begin(c,x,y,1.98);
   box(c,-35,-14,70,28,12,'#071531',ink,5);
   box(c,-34,-13.5,68,27,11,'#08183e',col.light,3);
@@ -1114,9 +1150,10 @@ function label(c,g,p,labels){
   }
   c.restore();
 }
-function info(c,g){
+function info(c,g,target){
   const col=teams[g.side],active=g.phase==='play',escape=g.phase==='escape',urgent=g.timer<=5;
-  begin(c,W*.5,145,2.9);
+  const obstructed=target&&target.y<330&&abs(target.x-W/2)<635;
+  begin(c,obstructed?W*.21:W*.5,145,2.9);
   box(c,-189,-32,378,68,31,'#031438a6');
   box(c,-189,-34,378,65,31,'#081d43ef','#94dcff',3.3);
   box(c,-181,-26,133,49,22,col.shadow,col.light,2.4);
@@ -1276,7 +1313,7 @@ function shot(c,s){
   if(s.kind===0||s.kind===4){
     begin(c,s.x,s.y,1,atan2(s.vy,s.vx));
     shape(c,'M-12 -6L-36 0L-12 6Z','#ff7928');shape(c,'M-12 -4L-29 0L-12 4Z','#fff574');
-    weapon(c,0,0,.49,0);c.restore();
+    rocket(c);c.restore();
     if(s.y<0&&s.kind===0){
       begin(c,s.x,17);shape(c,'M-10 6L0 -6L10 6Z','#ffd543',ink,3);c.restore();
     }
@@ -1303,17 +1340,18 @@ function drawGame(c,g,cache,dt){
   for(const p of g.birds)if(p.hp&&p!==g.current)drawBird(c,g,p);
   if(g.current?.hp)drawBird(c,g,g.current);
   sea(c,g,t);
-  const labels=[];
+  const target=g.phase==='play'?sight(g):null;
+  const labels=target?[{...target,half:64,height:64}]:[];
   if(g.current?.hp)label(c,g,g.current,labels);
   for(const p of g.birds)if(p.hp&&p!==g.current)label(c,g,p,labels);
-  if(g.phase==='play')direction(c,g);
+  if(target)crosshair(c,target);
   for(const s of g.shots){
     if(dt>0&&(s.kind===0||s.kind===4)&&s.y>0)spray.push({type:'trail',x:s.x,y:s.y,age:0,life:.37});
     shot(c,s);
   }
   drawEffects(c,dt);
   c.restore();
-  if(g.phase!=='end')info(c,g);
+  if(g.phase!=='end')info(c,g,target);
 }
 
 const $=id=>document.getElementById(id);
@@ -1432,7 +1470,7 @@ function weaponIcon(canvas,i){
   ctx.clearRect(0,0,160,104);
   weapon(ctx,80,54,i===FLAME?1.39:i===3?1.56:1.75,i,[-.5,.16,-.32,-.24,-.24,-.45,-.30][i]);
 }
-[FLAME,GLOVE,...SPECIALS].forEach(i=>{
+[ROCKET,GLOVE,...SPECIALS].forEach(i=>{
   const {name}=arsenal[i];
   const el=document.createElement('button');
   el.id='pick'+i;el.className='key pick';el.dataset.kind=i;

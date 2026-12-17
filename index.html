@@ -29,11 +29,12 @@ a:active,button:active{filter:brightness(1.24);transform:scale(.975)}
 .people{gap:.46em;font-size:.61em;font-weight:600;letter-spacing:.01em;color:#eef0ff;margin-top:.43em}
 .people svg{width:1.34em;height:1.22em;fill:currentColor}
 .defs{position:absolute;width:0;height:0;overflow:hidden}
-@media(aspect-ratio < 6/5){nav{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr))}nav a{height:auto}main{min-height:560px;--gap:1.4vmin}.art{width:45%;height:100%;left:-1%;overflow:hidden}.caption{height:100%;display:flex;flex-direction:column;justify-content:center;margin-left:40%;padding:0 3% 0 6%;font-size:3.25vw;background:linear-gradient(90deg,transparent,#090c1c99 28%)}}
+@media(aspect-ratio < 6/5){nav{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(10,minmax(0,1fr))}nav a{height:auto}main{min-height:560px;--gap:1.4vmin}.art{width:45%;height:100%;left:-1%;overflow:hidden}.caption{height:100%;display:flex;flex-direction:column;justify-content:center;margin-left:40%;padding:0 3% 0 6%;font-size:3.25vw;background:linear-gradient(90deg,transparent,#090c1c99 28%)}}
 @media(max-width:540px) and (orientation:portrait){main{min-height:640px}.caption{font-size:3.45vw;white-space:normal}.people{font-size:.73em}}
 @media(min-aspect-ratio:6/5){
- nav{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
- nav a{grid-column:span 2}
+ nav{grid-template-columns:repeat(42,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ nav a{grid-column:span 7}
+ nav a:nth-child(-n+7){grid-column:span 6}
  .caption{display:flex;flex-direction:column;justify-content:end;height:36%;font-size:min(1.44vw,2.62vh);padding:0 6% 3.5%;background:linear-gradient(transparent,#090c1c 42%)}
  .people{margin-top:.15em}
 }
@@ -515,6 +516,39 @@ a:active,button:active{filter:brightness(1.24);transform:scale(.975)}
 <use href="#nova-bat" transform="translate(272 156) scale(-1 1) rotate(25)"/>
 </svg>
 <span class="caption">Nova Pinball<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>1 Spieler</span></span>
+</a>
+<a href="Penguin_Panic.html" style="--base:#132575;--light:#0fdcde">
+<svg class="art" viewBox="0 0 320 246" aria-hidden="true">
+ <path d="M170 58L214 9L219 52L306 12L270 75L336 79L260 115L319 166L240 159L255 220L144 157Z" fill="#ff5430"/>
+ <path d="M176 90L209 45L211 85L274 46L244 100L291 110L238 130L274 162L174 143Z" fill="#ffdb33"/>
+ <g stroke="#0a1634" stroke-width="6" transform="translate(135 116) rotate(-12)">
+  <path d="M-65 128Q-80 45 -33 28L35 25Q80 52 69 131" fill="#21294b"/>
+  <ellipse cy="114" rx="50" ry="61" fill="white"/>
+  <path d="M-42 33Q-86 40 -116 7L-134 44Q-92 82 -40 63Z" fill="#ff3845"/>
+  <ellipse rx="74" ry="71" fill="#21294b"/>
+  <path d="M-46 4Q-33 -34 11 -8Q49 -37 64 6Q73 52 12 58Q-60 61 -46 4Z" fill="white" stroke="none"/>
+  <g fill="#07122c" stroke="none"><ellipse cx="-5" cy="12" rx="9" ry="13"/><ellipse cx="46" cy="8" rx="9" ry="13"/></g>
+  <path d="M-24 -6L4 5M35 2L58 -14" fill="none"/>
+  <path d="M6 24Q22 6 42 21L21 36Z" fill="#ffb519" stroke-width="4"/>
+  <ellipse cx="-26" cy="26" rx="12" ry="6" fill="#ff9d90" stroke="none"/>
+  <path d="M-62 38Q0 68 60 36L59 61Q7 96 -65 64Z" fill="#ff3845"/>
+  <path d="M-70 -36Q-74 -106 -32 -99Q47 -101 65 -29Z" fill="#ff3242"/>
+  <path d="M-66 -65Q-25 -85 41 -65L52 -49Q-9 -63 -67 -48Z" fill="#fff" stroke="none"/>
+  <circle cx="-47" cy="-95" r="20" fill="#fff"/>
+  <path d="M-79 -37Q-15 -58 70 -34V-8Q3 -29 -79 -8Z" fill="#ff3242"/>
+  <path d="M-66 -29Q-42 -37 -11 -36" stroke="#ffac84" fill="none"/>
+ </g>
+ <g transform="translate(222 122) rotate(-41)" stroke="#071332" stroke-width="6">
+  <path d="M-85 -23H23V23H-85Z" fill="#03c4cf"/>
+  <path d="M17 25V-25Q52 -22 77 0Q52 23 17 25Z" fill="#f73240"/>
+  <path d="M33 -13L49 -9" stroke="#ffb07d"/>
+  <rect x="-7" y="-31" width="25" height="62" rx="6" fill="#00a0bd"/>
+  <path d="M-72 -12H-20" stroke="#8ffff8"/>
+  <ellipse cx="-60" cy="16" rx="32" ry="15" fill="#242b49" transform="rotate(18 -60 16)"/>
+ </g>
+ <use href="#glint" x="30" y="46"/><use href="#glint" x="280" y="173"/>
+</svg>
+<span class="caption">Penguin Panic<span class="people"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#people"/></svg>2–4 Spieler</span></span>
 </a>
 </nav>
 </main>

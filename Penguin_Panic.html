@@ -166,103 +166,256 @@ function carve(g,x,y,r){
   }
   g.revision++;
 }
-// Vier Inseln mit je vier möglichen Startplätzen, Höhenweg und begehbaren Höhlen.
-// Kurze Sprünge über Spalten, hohe Absätze als Deckung und getrennte Ebenen.
-function landscape(g){
-  const {h,rng,water}=g,slots=[],top=new Int16Array(W).fill(h),phase=rng()*TAU;
-  const borders=Array.from({length:5},(_,i)=>W*i/4+(i&&i<4?round(rng()*180-90):0));
-  const profiles=[
-    [0,86,188,295,231,342,229,117,0],
-    [0,67,179,128,240,359,232,114,0],
-    [0,106,210,310,426,345,218,101,0],
-    [0,112,208,109,66,182,224,112,0],
-    [0,113,225,323,211,126,185,76,0]
-  ];
-  const first=floor(rng()*profiles.length);
-  const base=water-round(h*.158);
-  for(let i=0;i<4;i++){
-    const a=borders[i]+(i?52+floor(rng()*22):0),b=borders[i+1]-(i<3?52+floor(rng()*22):0);
-    const width=b-a,at=u=>round(a+u*width);
-    const profile=profiles[(first+i*2)%profiles.length].slice();
-    if(rng()<.5)profile.reverse();
-    const scale=clamp((h-540)/1080,.85,1.55);
-    const tunnel=i===1||i===2||rng()<.23;
-    const hill=min(width*.34,h*(.105+.094*rng()));
-    const floorHeight=x=>round(base-hill*sin(PI*(x-a)/width)**2+
-      sin((x-a)*.015+phase)*23+sin(x*.037)*7+cos(x*.093)*2);
-    const ramp=profile.map((z,j)=>j>0&&j<8?round(z*scale+rng()*38-18):0);
-    const ridge=ramp.map((height,j)=>max(h*.222,floorHeight(at(.14+.09*j))-147-height));
-    const steep=floor(rng()*8);
-    const gapCenter=at(i===0 ? .34 : .66);
-    for(let x=a;x<b;x++){
-      const u=(x-a)/width,bed=floorHeight(x);
-      const roofStart=.139,roofEnd=.861;
-      const t=clamp((u-roofStart)/(roofEnd-roofStart)*8,0,8),n=min(7,floor(t));
-      const span=n===steep ? .29 : .65;
-      const q=clamp((t-n-.5)/span+.5,0,1);
-      const height=ridge[n]+(ridge[n+1]-ridge[n])*(.52*q+.48*q*q*(3-2*q));
-      const edge=max(a+22-x,x-(b-22),0);
-      const low=bed+round(.063*edge*edge);
-      const snow=round(4*sin(x*.047+phase)+2*sin(x*.081)+cos(x*.23));
-      const wall=(i===0&&u<roofStart||i===3&&u>roofEnd)&&!tunnel;
-      let y=round((wall?bed-180-cos(x*.025)*34:min(bed-115,height))+snow);
-      const rise=bed-y-132;
-      const ceiling=max(y+31,min(bed-82,round(bed-91-min(172,rise*.45)+sin(x*.029)*16+cos(x*.061)*6)));
-      const mouth=tunnel||i===0&&x>gapCenter||i===3&&x<gapCenter;
-      if(u<roofStart&&!wall||u>roofEnd&&!wall)y=low;
-      if(!tunnel&&abs(x-gapCenter)<52+sin(x*.06)*4)y=low;
-      top[x]=y;
-      const split=mouth&&y<ceiling;
-      for(let j=y;j<(split?ceiling:h);j++)g.ice[j*W+x]=1;
-      if(split)for(let j=low;j<h;j++)g.ice[j*W+x]=1;
-    }
-    // Gebrochene Eiskanten und kleine Meeresgrotten unter dem unteren Weg.
-    for(const dir of [1,-1]){
-      const x0=dir>0?a:b-1;
-      if(!x0||x0===W-1)continue;
-      for(let y=floorHeight(x0)+46;y<h;y++){
-        const w=round(12+11*sin(y*.035)+5*sin(y*.073));
-        const start=y*W+(dir>0?x0:x0-max(0,w)+1);
-        g.ice.fill(0,start,start+max(0,w));
+// Unabhängige Küstenlinien, Höhenprofile und Höhlen. Alle Maße beziehen sich
+// auf dieselbe Eismaske, die später auch die Treffer und Einstürze bestimmt.
+const smooth=t=>t*t*(3-2*t);
+function coasts(rng){
+  const u=rng(),count=u<.18?1:u<.55?2:u<.86?3:4;
+  const shore=()=>rng()<.54?0:round(48+rng()*151);
+  let x=shore();
+  const end=W-shore();
+  const gaps=Array.from({length:count-1},()=>round(82+rng()**2*188));
+  const free=end-x-gaps.reduce((s,n)=>s+n,0)-count*580;
+  const weights=Array.from({length:count},()=>.18+rng()**2);
+  weights[floor(rng()*count)]+=1.3;
+  const sum=weights.reduce((s,n)=>s+n,0);
+  return weights.map((v,i)=>{
+    const a=x,b=i===count-1?end:x+580+round(v/sum*free);
+    x=b+(gaps[i]||0);
+    return {a,b,width:b-a};
+  });
+}
+function skyline(g,lands,top){
+  const {h,water,rng}=g,phase=rng()*TAU;
+  const widest=lands.reduce((a,b)=>a.width>b.width?a:b);
+  const benches=[];
+  for(const land of lands){
+    const {a,width}=land;
+    const shelf=land===widest&&rng()<.7?min(1330,width*(.33+.18*rng())):0;
+    const count=max(1,round((width-shelf)/(320+rng()*126)));
+    const big=floor(rng()*count);
+    const weights=Array.from({length:count},()=>.2+rng());
+    const sum=weights.reduce((s,n)=>s+n,0);
+    let x=a,level=.28+rng()*.49;
+    land.points=[];
+    for(let i=0;i<count;i++){
+      const wide=shelf>0&&i===big;
+      const w=219+(width-shelf-219*count)*weights[i]/sum+(wide?shelf:0);
+      if(i){
+        level+=(rng()<.5?-1:1)*(.06+rng()*.34);
+        if(level<.22)level=.44-level;
+        if(level>.79)level=1.58-level;
       }
-    }
-    const caves=1+floor(rng()*2);
-    for(let j=0;j<caves;j++){
-      const x=at((j ? .58 : .19)+rng()*.23),size=86+rng()*min(103,h*.056);
-      carve(g,x,water+6,size);
-      carve(g,x-size*.69,water,size*.6);
-      carve(g,x+size*.81,water+11,size*.67);
-    }
-    const ledges=[.23,.32,.41,.5,.59,.68,.77].map(at).filter(x=>top[x]<floorHeight(x)-100);
-    const shore=at(i===3||i>0&&rng()<.5 ? .069 : .931);
-    const spawn=[ledges[0],ledges[floor(ledges.length/2)],ledges.at(-1),shore];
-    for(const x of spawn)slots.push({x,y:top[x]});
-    const free=ledges.filter(x=>!spawn.includes(x));
-    const igloo=free[floor(rng()*free.length)];
-    for(const x of free)g.props.push({x,y:top[x],type:x===igloo?'igloo':'ice',flip:rng()<.5});
-    for(const u of [.06,.26,.45,.56,.74,.94]){
-      const x=at(u),y=floorHeight(x);
-      if(!iceAt(g,x,y-5)&&spawn.every(s=>abs(x-s)>45))g.props.push({x,y,type:'ice',flip:rng()<.5});
+      const flat=max(110,w*(wide ? .78 : .2+rng()*.36));
+      const l=x+(w-flat)*(.27+rng()*.46);
+      const bench={l,r:l+flat,level};
+      land.points.push(bench);benches.push(bench);
+      x+=w;
     }
   }
+  // Ein Hochpunkt und eine Senke sichern Höhenunterschiede auch bei nur einer Küste.
+  const high=benches[floor(rng()*benches.length)];
+  const other=benches.filter(q=>abs(q.l-high.l)>W*.23);
+  high.level=.21+.095*rng();
+  if(other.length)other[floor(rng()*other.length)].level=.715+.075*rng();
+  for(const {a,b,points} of lands){
+    // Außen fällt das Ufer ab. Ein höherer Rand würde bei der Erosion einzelne
+    // Eisnadeln hinterlassen, besonders auf kurzen Abschnitten.
+    const coast=p=>min(water-105,h*max(p.level,.42+.41*rng()));
+    const knots=[{x:a,y:a===0&&rng()<.6?points[0].level*h:coast(points[0])}];
+    for(const p of points){
+      const tilt=(rng()-.5)*min(74,(p.r-p.l)*.22);
+      knots.push({x:p.l,y:h*p.level-tilt,flat:true},{x:p.r,y:h*p.level+tilt});
+    }
+    knots.push({x:b,y:b===W&&rng()<.6?points.at(-1).level*h:coast(points.at(-1))});
+    for(let j=1;j<knots.length;j++){
+      const p=knots[j-1],q=knots[j],span=q.x-p.x;
+      // Schmale, versetzte Steilstufen wechseln sich mit flachen Rücken ab.
+      const cliff=!p.flat&&rng()<.37;
+      const run=cliff ? .1+.38*rng() : 1,start=(1-run)*rng();
+      const amp=p.flat?min(31,span*.036):min(83,span*.21)*(.25+.75*rng());
+      for(let x=Math.ceil(p.x);x<q.x;x++){
+        const t=(x-p.x)/span,v=clamp((t-start)/run,0,1);
+        const f=cliff?smooth(v):.36*v+.64*smooth(v);
+        const bumps=sin(t*PI)*amp*(.67*sin(x*.016+phase)+.36*cos(x*.029)+.22*sin(x*.065-phase));
+        const snow=3.4*sin(x*.044)+1.85*cos(.108*x+phase)+.73*sin(.23*x);
+        top[x]=round(clamp(p.y+(q.y-p.y)*f+bumps+snow,h*.193,water-96));
+      }
+    }
+  }
+}
+function erodeCoast(g,a,b,top){
+  const {water,h,rng}=g;
+  for(const dir of [1,-1]){
+    const edge=dir>0?a:b-1;
+    if(!edge||edge===W-1)continue;
+    const phase=rng()*TAU,depth=22+73*rng();
+    let begin=top[edge]+27;
+    for(let d=0;d<depth+34;d++)begin=max(begin,top[edge+dir*d]+12);
+    for(let y=begin;y<h;y++){
+      const d=y-begin;
+      const w=round(depth*min(1,d/150)*(.50+.29*sin(.012*d+phase)+.15*sin(.006*d)+.06*cos(.046*d)));
+      const first=y*W+(dir>0?edge:edge-w+1);
+      g.ice.fill(0,first,first+w);
+    }
+  }
+  if(rng()<.57){
+    const x=round(a+(b-a)*(.22+.56*rng()));
+    let r=min(267,93+rng()*240,(b-a)*.2);
+    for(let j=x-round(1.38*r);j<x+1.38*r;j+=6)r=min(r,water-top[j]-82);
+    if(r>63){
+      carve(g,x,water+27,r);
+      carve(g,x+r*.71,water+33,r*.65);
+      if(rng()<.6)carve(g,x-r*.68,water+5,r*.45);
+    }
+  }
+}
+// Waagerechte Schnitte durch das Relief liefern mögliche Eingänge. So folgt
+// der Gang dem Hang und kann in einer Kammer enden oder das Massiv durchqueren.
+function makeCaves(g,lands,top){
+  const {rng,h,water}=g,pockets=[];
+  g.caves=[];
+  for(const {a,b} of lands){
+    for(let level=round(h*(.4+rng()*.06));level<water-126;level+=59){
+      let start=a,depth=0;
+      for(let x=a;x<=b;x++){
+        if(x<b&&top[x]<level-76){depth=max(depth,level-top[x]);continue}
+        if(x-start>322&&depth>246)pockets.push({start,end:x-1,depth,level});
+        start=x+1;depth=0;
+      }
+    }
+  }
+  const count=2+floor(rng()*4);
+  while(pockets.length&&g.caves.length<count){
+    const i=floor(rng()*pockets.length),{start,end,level,depth}=pockets[i];
+    pockets[i]=pockets.at(-1);pockets.pop();
+    const span=end-start,dir=rng()<.5?1:-1;
+    const through=span<1430&&rng()<.22;
+    const sealed=!through&&g.caves.length>0&&span>730&&rng()<.21;
+    const length=through?span:round(min(span*(sealed ? .60 : .89),385+rng()*990));
+    const origin=(dir>0?start:end)+(sealed?dir*floor((span-length)*rng()):0);
+    const l=min(origin,origin+dir*length),r=l+length;
+    const size=min(122+rng()*min(363,h*.17),depth-67,length*.52);
+    if(g.caves.some(c=>l<c.r+90&&r>c.l-90&&level-size<c.bottom+110&&level>c.top-110))continue;
+    const phase=rng()*TAU,rooms=1+floor(rng()*3),lip=65+floor(rng()*105);
+    const height=new Int16Array(length+1),bed=new Int16Array(length+1);
+    let widest=0,usable=0;
+    for(let j=0;j<=length;j++){
+      const x=l+j,t=j/length;
+      const ground=round(level+sin(t*PI)*(min(52,length*.075)*sin(t*5+phase)+14*sin(x*.023))+4*cos(.058*x));
+      const arch=.62+.24*sin(t*TAU*rooms+phase)+.09*sin(.036*x)+.05*cos(.097*x);
+      const endDist=sealed?min(j,length-j):through?length:dir>0?length-j:j;
+      const tip=sqrt(1-(1-min(1,endDist/lip))**2);
+      const gap=max(0,round(min(ground-top[x]-53,max(105,size*arch))*tip));
+      bed[j]=ground; height[j]=ground-gap;
+      widest=max(widest,gap);
+      if(gap>90)usable++;
+    }
+    if(widest<124||usable<length*.46)continue;
+    // Ein breiter Mund an der offenen Seite, dahinter unregelmäßige Gewölbe.
+    for(const side of [1,-1]){
+      if(sealed||!through&&side!==dir)continue;
+      const index=side>0?0:length;
+      for(let j=index;j>=0&&j<=length;j+=side){
+        if(bed[j]-height[j]>=98)break;
+        height[j]=top[l+j];
+      }
+      for(let x=l+index-side;x>=0&&x<W&&top[x]<level&&abs(x-l-index)<165;x-=side){
+        for(let y=top[x];y<level;y++)g.ice[y*W+x]=0;
+      }
+    }
+    for(let j=0;j<=length;j++){
+      for(let y=height[j];y<bed[j];y++)g.ice[y*W+l+j]=0;
+    }
+    g.caves.push({l,r,top:level-size-55,bottom:level+55,height,bed,dir,through,sealed});
+  }
+}
+function startingPlaces(g){
+  const {rng,count,top}=g,candidates=[];
+  // Erst nach dem Aushöhlen auf der fertigen Kollisionsmaske nach Standflächen suchen.
+  function suitable(x,y){
+    if(y>=g.water-84||y<288)return false;
+    for(const dx of [-24,0,24]){
+      if(iceAt(g,x+dx,y-18)||!iceAt(g,x+dx,y+18)||!iceAt(g,x+dx,y+39))return false;
+    }
+    return true;
+  }
+  for(let x=75;x<W-75;x+=7)if(suitable(x,top[x]))candidates.push({x,y:top[x]});
+  const chosen=[];
+  for(const cave of g.caves){
+    if(cave.sealed||rng()>.52||chosen.length>=2)continue;
+    const {l,r,dir,height,bed}=cave;
+    for(let d=104;d<min(355,r-l-50);d+=11){
+      const j=dir>0?d:r-l-d,x=l+j;
+      if(bed[j]-height[j]<148||!suitable(x,bed[j])||x<100||x>W-100)continue;
+      if(chosen.every(p=>abs(p.x-x)>310))chosen.push({x,y:bed[j]});
+      break;
+    }
+  }
+  // Der Abstand betrifft nur die Startpositionen. Die Landform bleibt davon unabhängig.
+  while(chosen.length<count*3){
+    let best,score=-1;
+    for(const spot of candidates){
+      let distance=min(spot.x+100,W-spot.x+100);
+      for(const q of chosen)distance=min(distance,abs(q.x-spot.x));
+      if(distance<155)continue;
+      const merit=min(distance,1150)*(.62+rng()*.38);
+      if(merit>score){best=spot;score=merit}
+    }
+    if(!best)return null;
+    chosen.push(best);
+  }
+  chosen.sort((a,b)=>a.x-b.x);
+  // Ein Pinguin pro Team in jedem Abschnitt. Hohe und tiefe Plätze ausgleichen.
+  const positions=[],heights=Array(count).fill(0);
+  for(let j=0;j<3;j++){
+    const row=chosen.slice(j*count,j*count+count).sort((a,b)=>a.y-b.y);
+    const order=heights.map((sum,i)=>({i,score:sum+rng()*g.h*.09})).sort((a,b)=>b.score-a.score);
+    order.forEach(({i},k)=>{positions[j*count+i]=row[k];heights[i]+=row[k].y});
+  }
+  for(let i=0;i<100&&g.props.length<17;i++){
+    const {x,y}=candidates[floor(rng()*candidates.length)];
+    if(chosen.some(p=>abs(p.x-x)<83)||g.props.some(p=>abs(p.x-x)<137))continue;
+    const igloo=i<25&&abs(top[x-45]-top[x+45])<18&&rng()<.35;
+    g.props.push({x,y,type:igloo?'igloo':'ice',flip:rng()<.5});
+  }
+  return positions;
+}
+function landscape(g){
+  const lands=coasts(g.rng),top=new Int16Array(W).fill(g.h);
+  skyline(g,lands,top);
+  for(const {a,b} of lands){
+    for(let x=a;x<b;x++)for(let y=top[x];y<g.h;y++)g.ice[y*W+x]=1;
+    erodeCoast(g,a,b,top);
+  }
+  makeCaves(g,lands,top);
+  // Wo ein Gang eine ausgewaschene Steilküste schneidet, können einzelne
+  // schmale Eisreste isoliert stehen bleiben. Nur beim Erzeugen entfernen.
+  for(let y=floor(g.h*.19);y<g.water;y++){
+    const row=y*W;
+    for(let i=row;i<row+W;){
+      if(!g.ice[i]){i++;continue}
+      const start=i;
+      while(i<row+W&&g.ice[i])i++;
+      if(i-start<26)g.ice.fill(0,start,i);
+    }
+  }
+  for(const {a,b} of lands)for(let x=a;x<b;x++){
+    while(top[x]<g.h&&!iceAt(g,x,top[x]))top[x]++;
+  }
   g.top=top;
-  return slots;
+  return startingPlaces(g);
 }
 function match(count,h=2183,seed=Math.random()*4294967296){
   const g={count,h,seed,rng:randomStream(seed),water:h-148,ice:new Uint8Array(W*h),revision:0,props:[],
     birds:[],shots:[],crates:[],events:[],clock:0,paused:false,phase:'start',side:-1,turn:0,
     next:Array(count).fill(0),ammo:Array.from({length:count},()=>arsenal.map(a=>a.ammo)),
     current:null,winner:null,dir:0,weapon:FLAME,wind:0,aim:-.55,charge:null,focus:W/2};
-  const slots=landscape(g);
-  // Jedes Team startet auf drei verschiedenen Inseln in drei Höhenlagen.
-  const positions=[],ranks=[0,1,2,3],shift=floor(g.rng()*4);
-  for(let i=3;i>0;i--){
-    const j=floor(g.rng()*(i+1));[ranks[i],ranks[j]]=[ranks[j],ranks[i]];
-  }
-  const islands=ranks.map((_,i)=>slots.slice(4*i,4*i+4).sort((a,b)=>a.y-b.y));
-  for(let k=0;k<3;k++)for(let i=0;i<count;i++){
-    const island=(ranks[i]+k)%4;
-    positions.push(islands[island][(2*island+k+shift)%4]);
+  let positions=landscape(g);
+  // Seltene Engstellen nach der Erosion neu würfeln. Keine Figur direkt an
+  // eine Wand oder ohne tragfähigen Boden setzen.
+  while(!positions){
+    g.ice.fill(0);positions=landscape(g);
   }
   positions.forEach(({x,y},i)=>{
     const team=i%count;
@@ -776,6 +929,39 @@ function makeCache(g){
   const mask=sheet(g.h),img=mask.createImageData(mask.canvas.width,mask.canvas.height);
   return {version:-1,mask,img,bits:new Uint32Array(img.data.buffer),rim:sheet(g.h),land:sheet(g.h),texture:iceTexture(g)};
 }
+function caveWalls(c,g){
+  // Hinter einer offenen Steinbrücke bleibt der Himmel sichtbar. Sackgassen
+  // und tiefe Räume werden zum hinteren Ende hin dunkler.
+  const rng=randomStream(g.seed+919);
+  for(const cave of g.caves){
+    if(cave.through)continue;
+    const {l,r,dir,height,bed,sealed,top,bottom}=cave;
+    const depth=r-l;
+    c.save();c.beginPath();
+    for(let j=0;j<=depth;j++)c.lineTo(l+j,height[j]);
+    for(let j=depth;j>=0;j--)c.lineTo(l+j,bed[j]);
+    c.closePath();c.clip();
+    const fade=c.createLinearGradient(dir===1?l:r,0,dir===1?r:l,0);
+    fade.addColorStop(0,sealed?'#113e84':'#1645a800');
+    fade.addColorStop(.28,sealed?'#0c285f':'#144388ba');
+    fade.addColorStop(.74,'#0c245d');fade.addColorStop(1,'#0d1945');
+    c.fillStyle=fade;c.fillRect(l,top,depth,bottom-top);
+    const start=sealed?0:round(depth*.28);
+    for(let j=start;j<depth;j+=13+floor(rng()*44)){
+      const n=dir===1?j:depth-j,x=l+n,room=bed[n]-height[n];
+      if(room<68||g.top[x]>=height[n])continue;
+      const len=min(room*.37,22+rng()*100),base=bed[n];
+      c.beginPath();c.moveTo(x-34,base+25);c.lineTo(x-2,base-len*.72);
+      c.lineTo(x+len*.22,base-len);c.lineTo(x+27,base+23);paint(c,'#2780bb4a');
+      if(rng()<.52)glint(c,x,base-rng()*room,.4+rng()*.58,'#6be8ffba');
+      if(rng()<.47){
+        const y=height[n],icicle=min(room*.23,18+48*rng());
+        c.beginPath();c.moveTo(x-10,y-7);c.lineTo(x,y+icicle);c.lineTo(x+8,y-7);paint(c,'#7cd6ffbd');
+      }
+    }
+    c.restore();
+  }
+}
 function terrain(g,b){
   if(g.revision===b.version)return b.land.canvas;
   const {mask,img,bits,land:c,rim}=b;
@@ -790,6 +976,7 @@ function terrain(g,b){
   // Außenkante und Schnee folgen auch den von Schüssen ausgeschnittenen Flächen.
   for(const [x,y] of [[-3,0],[3,0],[0,-3],[0,4],[-2,3],[2,3],[-2,-2],[2,-2]])c.drawImage(mask.canvas,x,y);
   tint(c,'#08214d');
+  c.save();c.scale(.5,.5);caveWalls(c,g);c.restore();
   rim.drawImage(b.texture,0,0);
   rim.globalCompositeOperation='destination-in';rim.drawImage(mask.canvas,0,0);
   rim.globalCompositeOperation='source-over';c.drawImage(rim.canvas,0,0);
